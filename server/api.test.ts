@@ -4,6 +4,7 @@ import os from 'os'
 import path from 'path'
 import http from 'http'
 import type { AddressInfo } from 'net'
+import type { CanvasEdit, CanvasEditResult } from '../shared/canvasEdits.ts'
 import { handleApi, handleFrames } from './api.ts'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -342,6 +343,89 @@ describe('PATCH /api/projects/:id/layout/:frameId', () => {
       body: JSON.stringify({ x: 'not a number' }),
     })
     expect(res.status).toBe(200)
+  })
+})
+
+describe('POST /api/projects/:id/canvas-edits', () => {
+  beforeEach(async () => {
+    await createDemo()
+    for (const id of ['a', 'b']) {
+      const res = await fetch(`${baseUrl}/api/projects/demo/frames`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, name: id, file: `${id}.html`, html: '<p>Original</p>', x: 10, y: 20, w: 300, h: 200 }),
+      })
+      expect(res.status).toBe(201)
+    }
+  })
+
+  function postEdit(edit: CanvasEdit) {
+    return fetch(`${baseUrl}/api/projects/demo/canvas-edits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(edit),
+    })
+  }
+
+  async function editCanvas(edit: CanvasEdit): Promise<CanvasEdit> {
+    const res = await postEdit(edit)
+    expect(res.status).toBe(200)
+    const { inverse } = await res.json() as CanvasEditResult
+    if (!inverse) throw new Error('Expected an inverse edit')
+    return inverse
+  }
+
+  async function layout() {
+    return getJson(await fetch(`${baseUrl}/api/projects/demo/layout`))
+  }
+
+  test('undoes and redoes a grouped layout edit without reverting unrelated fields', async () => {
+    const undo = await editCanvas({ type: 'layout', changes: [
+      { id: 'a', patch: { x: 80, w: 240 } },
+      { id: 'b', patch: { y: 90 } },
+    ] })
+    await fetch(`${baseUrl}/api/projects/demo/layout/a`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ h: 250 }),
+    })
+
+    const redo = await editCanvas(undo)
+    expect(await layout()).toMatchObject({ a: { x: 10, w: 300, h: 250 }, b: { y: 20 } })
+    await editCanvas(redo)
+    expect(await layout()).toMatchObject({ a: { x: 80, w: 240, h: 250 }, b: { y: 90 } })
+  })
+
+  test('rejects the entire undo when one frame has a conflicting edit', async () => {
+    const undo = await editCanvas({ type: 'layout', changes: [
+      { id: 'a', patch: { x: 80 } },
+      { id: 'b', patch: { x: 80 } },
+    ] })
+    await editCanvas({ type: 'layout', changes: [{ id: 'b', patch: { x: 90 } }] })
+
+    expect((await postEdit(undo)).status).toBe(409)
+    expect(await layout()).toMatchObject({ a: { x: 80 }, b: { x: 90 } })
+  })
+
+  test('restores a deleted frame in order, with its layout and current HTML', async () => {
+    const undoRename = await editCanvas({ type: 'rename', id: 'a', name: 'Renamed' })
+    const undoDelete = await editCanvas({ type: 'delete', id: 'a' })
+    expect(await layout()).not.toHaveProperty('a')
+    const htmlPath = path.join(tmp, 'demo', 'a.html')
+    expect(fs.readFileSync(htmlPath, 'utf-8')).toBe('<p>Original</p>')
+    fs.writeFileSync(htmlPath, '<p>Edited on disk</p>')
+
+    const redoDelete = await editCanvas(undoDelete)
+    const manifest = await getJson(await fetch(`${baseUrl}/api/projects/demo/manifest`))
+    expect(manifest.frames.map((frame: { id: string }) => frame.id)).toEqual(['design-reference', 'a', 'b'])
+    expect(manifest.frames[1]).toEqual({ id: 'a', name: 'Renamed', file: 'a.html' })
+    expect((await layout()).a).toEqual({ x: 10, y: 20, w: 300, h: 200 })
+
+    const redoRename = await editCanvas(undoRename)
+    await editCanvas(redoRename)
+    await editCanvas(redoDelete)
+    expect(await layout()).not.toHaveProperty('a')
+    expect(fs.readFileSync(htmlPath, 'utf-8')).toBe('<p>Edited on disk</p>')
   })
 })
 
