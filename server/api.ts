@@ -9,6 +9,7 @@ import { isValidSuggestionId, listSuggestions, removeSuggestion } from './sugges
 import { subscribe } from './watcher.ts'
 import { promptChat, cancelChat, resetChat, respondPermission, restartAllSessions, subscribeChat, testAgent, getModels, setModel } from './acp.ts'
 import { getAdapter } from './agents.ts'
+import { applyCanvasEdit, CanvasEditConflict, isCanvasEdit } from './canvasEdits.ts'
 import {
   readGlobalSettings,
   writeGlobalSettings,
@@ -99,6 +100,22 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
       const [, id] = m
       if (!projectExists(id)) return error(res, 404, 'Project not found')
       json(res, 200, readLayout(id))
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/projects\/([^/]+)\/canvas-edits$/,
+    handler: async (req, res, m) => {
+      const [, id] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      const edit = await readBody(req)
+      if (!isCanvasEdit(edit)) return error(res, 400, 'Invalid canvas edit')
+      try {
+        json(res, 200, { inverse: applyCanvasEdit(id, edit) })
+      } catch (e) {
+        if (!(e instanceof CanvasEditConflict)) throw e
+        error(res, 409, e.message)
+      }
     },
   },
   {

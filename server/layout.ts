@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { projectDir } from './projects.ts'
 import type { Layout, LayoutEntry } from './types.ts'
+import { DEFAULT_LAYOUT } from '../shared/canvasEdits.ts'
 
 function layoutPath(projectId: string): string {
   return path.join(projectDir(projectId), '.opendesign', 'layout.json')
@@ -31,7 +32,7 @@ export function writeLayout(projectId: string, layout: Layout): void {
 
 export function patchLayoutEntry(projectId: string, frameId: string, patch: Partial<LayoutEntry>): LayoutEntry {
   const layout = readLayout(projectId)
-  const current: LayoutEntry = layout[frameId] ?? { x: 200, y: 200, w: 800, h: 600 }
+  const current = layout[frameId] ?? DEFAULT_LAYOUT
   const next: LayoutEntry = { ...current, ...patch }
   layout[frameId] = next
   writeLayout(projectId, layout)

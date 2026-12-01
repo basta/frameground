@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ReactFlow,
@@ -12,56 +12,23 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { HtmlFrameNode } from '../shapes/HtmlFrameNode'
-import { useFrameSync } from '../hooks/useFrameSync'
+import { useCanvasEdits } from '../hooks/useCanvasEdits'
 import { useTokenSync } from '../hooks/useTokenSync'
 import { useDesignDoc } from '../hooks/useDesignDoc'
 import { useSuggestions } from '../hooks/useSuggestions'
 import { TokensSyncContext } from '../context/TokensSyncContext'
+import { FrameEditContext } from '../context/FrameEditContext'
 import { ProjectEventsProvider } from '../lib/ProjectEventsProvider'
 import { TokensPanel } from '../components/TokensPanel'
 import { ChatDock } from '../components/ChatDock'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { HelperLines } from '../components/HelperLines'
-import { deleteFrame, dismissSuggestion, patchLayout } from '../lib/api'
+import { dismissSuggestion } from '../lib/api'
 import { getHelperLines } from '../lib/helperLines'
 import { useSettings } from '../hooks/useSettings'
-import type { LayoutEntry } from '../lib/manifest'
+import type { LayoutChange } from '../../shared/canvasEdits.ts'
 
 const nodeTypes = { 'html-frame': HtmlFrameNode }
-const TITLE_BAR_HEIGHT = 32
-const LAYOUT_DEBOUNCE_MS = 250
-
-type PendingLayout = Partial<LayoutEntry>
-
-function useLayoutWriter(projectId: string) {
-  const pending = useRef<Map<string, PendingLayout>>(new Map())
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const flush = useCallback(() => {
-    const batch = pending.current
-    pending.current = new Map()
-    timer.current = null
-    for (const [frameId, patch] of batch) {
-      patchLayout(projectId, frameId, patch).catch(() => {})
-    }
-  }, [projectId])
-
-  const enqueue = useCallback((frameId: string, patch: PendingLayout) => {
-    const current = pending.current.get(frameId) ?? {}
-    pending.current.set(frameId, { ...current, ...patch })
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(flush, LAYOUT_DEBOUNCE_MS)
-  }, [flush])
-
-  useEffect(() => () => {
-    if (timer.current) {
-      clearTimeout(timer.current)
-      flush()
-    }
-  }, [flush])
-
-  return enqueue
-}
 
 function toKebab(s: string): string {
   return s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
@@ -90,11 +57,10 @@ function buildOverridesCss(overrides: Map<string, string>): string {
 
 function CanvasInner({ projectId }: { projectId: string }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
-  const { loading } = useFrameSync(projectId, setNodes)
+  const { loading, edit, undo, redo, canUndo, canRedo, error, setLayoutInteraction } = useCanvasEdits(projectId, setNodes)
   const { tokensCss } = useTokenSync(projectId)
   const { design } = useDesignDoc(projectId)
   const { suggestions } = useSuggestions(projectId)
-  const writeLayout = useLayoutWriter(projectId)
   const { getNodes, getViewport, fitView } = useReactFlow()
 
   const [panelOpen, setPanelOpen] = useState(false)
@@ -144,9 +110,17 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target
+      if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return
+      if (e.defaultPrevented || e.isComposing || e.altKey) return
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key.toLowerCase() === 'z' || e.code === 'KeyZ') {
+          e.preventDefault()
+          if (e.shiftKey) redo()
+          else undo()
+        }
+        return
+      }
       if (e.key === 't' || e.key === 'T') {
         e.preventDefault()
         setPanelOpen(o => !o)
@@ -160,7 +134,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [undo, redo])
 
   const jumpToFrame = useCallback((frameId: string) => {
     fitView({ nodes: [{ id: frameId }], duration: fitDurationMs, maxZoom: 1.2 })
@@ -170,9 +144,14 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   const wrappedOnNodesChange = useCallback((changes: NodeChange[]) => {
     let nextLines: { horizontal?: number; vertical?: number } | null = null
+    const layout: LayoutChange[] = []
     for (const change of changes) {
+      if (change.type === 'dimensions' && change.resizing !== undefined) {
+        setLayoutInteraction(change.id, change.resizing)
+      }
       if (change.type !== 'position' || !change.position) continue
       if (change.dragging) {
+        setLayoutInteraction(change.id, true)
         if (snapEnabled) {
           const zoom = getViewport().zoom
           const lines = getHelperLines(change, getNodes(), snapPx / zoom)
@@ -183,40 +162,28 @@ function CanvasInner({ projectId }: { projectId: string }) {
           nextLines = {}
         }
       } else if (change.dragging === false) {
+        setLayoutInteraction(change.id, false)
+        layout.push({ id: change.id, patch: { x: change.position.x, y: change.position.y } })
         nextLines = {}
       }
     }
     if (nextLines !== null) setHelperLines(nextLines)
     onNodesChange(changes)
-    for (const change of changes) {
-      if (change.type === 'position' && change.position && change.dragging === false) {
-        writeLayout(change.id, { x: change.position.x, y: change.position.y })
-      }
-      if (change.type === 'dimensions' && change.dimensions && change.resizing === false) {
-        writeLayout(change.id, {
-          w: change.dimensions.width,
-          h: Math.max(0, change.dimensions.height - TITLE_BAR_HEIGHT),
-        })
-      }
-    }
-  }, [onNodesChange, writeLayout, getNodes, getViewport, snapEnabled, snapPx])
+    if (layout.length > 0) edit({ type: 'layout', changes: layout })
+  }, [onNodesChange, edit, setLayoutInteraction, getNodes, getViewport, snapEnabled, snapPx])
 
   const handleBeforeDelete = useCallback(async ({ nodes: deleted }: { nodes: Node[] }) => {
     const confirmed = deleted.filter(node =>
       confirm(`Delete frame "${(node.data as { name?: string }).name ?? node.id}"?`)
     )
     for (const node of confirmed) {
-      deleteFrame(projectId, node.id).catch(() => {})
+      edit({ type: 'delete', id: node.id })
     }
     return false
-  }, [projectId])
-
-  const nodesWithProject = useMemo(
-    () => nodes.map(n => ({ ...n, data: { ...n.data, projectId } })),
-    [nodes, projectId],
-  )
+  }, [edit])
 
   return (
+    <FrameEditContext.Provider value={edit}>
     <TokensSyncContext.Provider value={tokensSyncValue}>
     <div style={{ position: 'fixed', inset: 0, display: 'flex' }}>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
@@ -250,6 +217,31 @@ function CanvasInner({ projectId }: { projectId: string }) {
           }}
         >
           {loading && <span style={{ fontSize: 13, color: '#666' }}>Loading…</span>}
+          {error && <span role="alert" style={historyErrorStyle}>{error}</span>}
+          <div role="group" aria-label="Edit history" style={{ display: 'flex', gap: 4 }}>
+            <button
+              type="button"
+              aria-label="Undo"
+              aria-keyshortcuts="Control+Z Meta+Z"
+              title="Undo (⌘Z / Ctrl+Z)"
+              onClick={undo}
+              disabled={!canUndo}
+              style={{ ...historyButtonStyle, opacity: canUndo ? 1 : 0.45 }}
+            >
+              ↶
+            </button>
+            <button
+              type="button"
+              aria-label="Redo"
+              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"
+              title="Redo (⌘⇧Z / Ctrl+Shift+Z)"
+              onClick={redo}
+              disabled={!canRedo}
+              style={{ ...historyButtonStyle, opacity: canRedo ? 1 : 0.45 }}
+            >
+              ↷
+            </button>
+          </div>
           {!chatOpen && (
             <button
               onClick={() => setChatOpen(true)}
@@ -279,7 +271,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           )}
         </div>
         <ReactFlow
-          nodes={nodesWithProject}
+          nodes={nodes}
           edges={[]}
           onNodesChange={wrappedOnNodesChange}
           onBeforeDelete={handleBeforeDelete}
@@ -336,6 +328,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       )}
     </div>
     </TokensSyncContext.Provider>
+    </FrameEditContext.Provider>
   )
 }
 
@@ -348,6 +341,19 @@ const toolbarBtnStyle: React.CSSProperties = {
   cursor: 'pointer',
   fontFamily: '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
   boxShadow: '0 1px 4px rgba(0,0,0,0.1)',
+}
+
+const historyButtonStyle: React.CSSProperties = {
+  ...toolbarBtnStyle,
+  lineHeight: '14px',
+  fontSize: 16,
+}
+
+const historyErrorStyle: React.CSSProperties = {
+  ...toolbarBtnStyle,
+  color: '#a22',
+  cursor: 'default',
+  maxWidth: 260,
 }
 
 export function Canvas() {

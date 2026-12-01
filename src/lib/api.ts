@@ -1,4 +1,5 @@
-import type { Manifest, Layout, LayoutEntry, FrameEntry } from './manifest'
+import type { Manifest, Layout } from './manifest'
+import type { CanvasEdit, CanvasEditResult } from '../../shared/canvasEdits.ts'
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -28,22 +29,10 @@ export function getLayout(projectId: string): Promise<Layout> {
   return req(`/api/projects/${projectId}/layout`)
 }
 
-export function patchFrame(projectId: string, frameId: string, patch: Partial<Omit<FrameEntry, 'id'>>): Promise<FrameEntry> {
-  return req(`/api/projects/${projectId}/frames/${frameId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(patch),
-  })
-}
-
-export function deleteFrame(projectId: string, frameId: string, deleteFile = false): Promise<{ ok: true }> {
-  const qs = deleteFile ? '?deleteFile=true' : ''
-  return req(`/api/projects/${projectId}/frames/${frameId}${qs}`, { method: 'DELETE' })
-}
-
-export function patchLayout(projectId: string, frameId: string, patch: Partial<LayoutEntry>): Promise<LayoutEntry> {
-  return req(`/api/projects/${projectId}/layout/${frameId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(patch),
+export function saveCanvasEdit(projectId: string, edit: CanvasEdit): Promise<CanvasEditResult> {
+  return req(`/api/projects/${projectId}/canvas-edits`, {
+    method: 'POST',
+    body: JSON.stringify(edit),
   })
 }
 

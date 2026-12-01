@@ -1,10 +1,8 @@
 import { memo, useCallback, useContext, useEffect, useRef } from 'react'
-import { NodeResizer, useReactFlow, type NodeProps } from '@xyflow/react'
-import type { HtmlFrameData } from './HtmlFrameShape'
-import { deleteFrame, patchFrame } from '../lib/api'
+import { NodeResizer, type NodeProps, type OnResizeEnd } from '@xyflow/react'
+import { FRAME_TITLE_HEIGHT, type HtmlFrameData } from './HtmlFrameShape'
+import { FrameEditContext } from '../context/FrameEditContext'
 import { TokensSyncContext } from '../context/TokensSyncContext'
-
-const TITLE_BAR_HEIGHT = 32
 
 function hoistImports(css: string): string {
   const seen = new Set<string>()
@@ -21,7 +19,7 @@ function hoistImports(css: string): string {
 }
 
 function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
-  const { setNodes } = useReactFlow()
+  const edit = useContext(FrameEditContext)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const { tokensCss, overridesCss } = useContext(TokensSyncContext)
 
@@ -42,23 +40,24 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
   const handleEditName = useCallback(() => {
     const newName = prompt('Frame name:', frameData.name)
     if (newName === null || newName === frameData.name) return
-    setNodes(nds => nds.map(n =>
-      n.id === id ? { ...n, data: { ...n.data, name: newName } } : n
-    ))
-    if (frameData.projectId) {
-      patchFrame(frameData.projectId, id, { name: newName }).catch(() => {})
-    }
-  }, [id, frameData.name, frameData.projectId, setNodes])
+    edit?.({ type: 'rename', id, name: newName })
+  }, [edit, id, frameData.name])
 
   const handleDelete = useCallback(() => {
-    if (!frameData.projectId) return
     if (!confirm(`Delete frame "${frameData.name}"?`)) return
-    deleteFrame(frameData.projectId, id).catch(() => {})
-  }, [id, frameData.name, frameData.projectId])
+    edit?.({ type: 'delete', id })
+  }, [edit, id, frameData.name])
+
+  const handleResizeEnd = useCallback<OnResizeEnd>((_, { x, y, width, height }) => {
+    edit?.({
+      type: 'layout',
+      changes: [{ id, patch: { x, y, w: width, h: Math.max(0, height - FRAME_TITLE_HEIGHT) } }],
+    })
+  }, [edit, id])
 
   return (
     <>
-      <NodeResizer isVisible={!!selected} minWidth={200} minHeight={150} />
+      <NodeResizer isVisible={!!selected} minWidth={200} minHeight={150} onResizeEnd={handleResizeEnd} />
       <div
         style={{
           width: '100%',
@@ -74,7 +73,7 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
       >
         <div
           style={{
-            height: TITLE_BAR_HEIGHT,
+            height: FRAME_TITLE_HEIGHT,
             background: '#f5f5f5',
             borderBottom: '1px solid #e0e0e0',
             display: 'flex',
