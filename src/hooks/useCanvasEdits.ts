@@ -5,7 +5,7 @@ import { useFrameSync, type SetNodes } from './useFrameSync'
 
 type Intent = { type: 'edit'; edit: CanvasEdit } | { type: 'undo' | 'redo' }
 
-export function useCanvasEdits(projectId: string, setNodes: SetNodes) {
+export function useCanvasEdits(projectId: string, setNodes: SetNodes, getRequestedTab?: () => string | null) {
   const history = useRef({ undo: [] as CanvasEdit[], redo: [] as CanvasEdit[] })
   const queue = useRef(Promise.resolve())
   const interacting = useRef(new Set<string>())
@@ -17,7 +17,7 @@ export function useCanvasEdits(projectId: string, setNodes: SetNodes) {
     () => new Set([...interacting.current, ...pendingLayouts.current.keys()]),
     [],
   )
-  const { loading, refresh } = useFrameSync(projectId, setNodes, getChangingFrames)
+  const { loading, refresh, tabs } = useFrameSync(projectId, setNodes, getChangingFrames, getRequestedTab)
 
   const setLayoutInteraction = useCallback((id: string, active: boolean) => {
     if (active) interacting.current.add(id)
@@ -67,5 +67,5 @@ export function useCanvasEdits(projectId: string, setNodes: SetNodes) {
   const edit = useCallback((edit: CanvasEdit) => enqueue({ type: 'edit', edit }), [enqueue])
   const undo = useCallback(() => enqueue({ type: 'undo' }), [enqueue])
   const redo = useCallback(() => enqueue({ type: 'redo' }), [enqueue])
-  return { ...availability, edit, undo, redo, loading, error, setLayoutInteraction }
+  return { ...availability, edit, undo, redo, loading, error, setLayoutInteraction, tabs, refresh }
 }

@@ -13,7 +13,7 @@ Frameground organizes work into **projects**. Each project lives in its own dire
 <project-dir>/
   PROJECT.md               project idea + frames list
   DESIGN.md                committed aesthetic direction (see frontend-design skill)
-  frames.json              [{ id, name, file }]
+  frames.json              { tabs?: [{ id, name }], frames: [{ id, name, file, tab? }] }
   .opendesign/layout.json  { [frameId]: { x, y, w, h } }
   <frame-id>.html          one file per frame, fully self-contained
 ```
@@ -64,6 +64,7 @@ PROJECT.md gives product context (concept, naming conventions, existing frames) 
 Read `<project-path>/frames.json` to see what's already there. Use this to:
 - Pick a unique `id` (lowercase kebab-case, e.g. `login-page`).
 - Avoid clobbering an existing frame.
+- If it has a `tabs` list, the canvas is split into tabs (pages) and each frame's `tab` says where it shows. Put the new frame on the tab the user named, or the one its neighbours are on. A frame without `tab` shows on the first tab. Add a tab by appending `{ "id": "kebab-id", "name": "Name" }` to `tabs`.
 
 Read `<project-path>/.opendesign/layout.json` to see current positions and pick a non-overlapping spot for the new frame.
 
@@ -157,6 +158,8 @@ Read `<project-path>/frames.json`, append the new entry, and Write the file back
 }
 ```
 
+In a project with `tabs`, add the frame's tab: `{ "id": "login-page", "name": "Login page", "file": "login-page.html", "tab": "auth" }`. Leave `tabs` and every other entry as they are.
+
 ## Step 6: Seed the layout
 
 Read `<project-path>/.opendesign/layout.json` (create the `.opendesign/` directory if it doesn't exist). Add an entry for the new frame and Write it back:
@@ -167,7 +170,7 @@ Read `<project-path>/.opendesign/layout.json` (create the `.opendesign/` directo
 }
 ```
 
-Position heuristic: offset each new frame by `(900, 0)` from the rightmost existing frame. When `x > 3000`, reset `x` to `200` and add `700` to `y`. Start at `(200, 200)` if the project is empty.
+Position heuristic: offset each new frame by `(900, 0)` from the rightmost existing frame on the same tab (each tab is its own canvas). When `x > 3000`, reset `x` to `200` and add `700` to `y`. Start at `(200, 200)` if the project is empty.
 
 Size by kind:
 - Full page/screen: `1280 x 800`

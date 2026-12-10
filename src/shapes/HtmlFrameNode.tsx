@@ -3,6 +3,7 @@ import { NodeResizer, type NodeProps, type OnResizeEnd } from '@xyflow/react'
 import { FRAME_TITLE_HEIGHT, type HtmlFrameData } from './HtmlFrameShape'
 import { FrameEditContext } from '../context/FrameEditContext'
 import { TokensSyncContext } from '../context/TokensSyncContext'
+import { TabsContext } from '../context/TabsContext'
 
 function hoistImports(css: string): string {
   const seen = new Set<string>()
@@ -22,6 +23,7 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
   const edit = useContext(FrameEditContext)
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const { tokensCss, overridesCss } = useContext(TokensSyncContext)
+  const { tabs, moveFrame } = useContext(TabsContext)
 
   const frameData = data as unknown as HtmlFrameData
 
@@ -124,6 +126,29 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
             </span>
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            {tabs.length > 1 && (
+              <select
+                aria-label="Move to tab"
+                title="Move to tab"
+                value={frameData.tab ?? ''}
+                onPointerDown={(e) => e.stopPropagation()}
+                onChange={(e) => moveFrame(id, e.target.value)}
+                className="nodrag"
+                style={{
+                  maxWidth: 120,
+                  height: 22,
+                  fontSize: 11,
+                  color: '#555',
+                  background: '#fff',
+                  border: '1px solid #ddd',
+                  borderRadius: 4,
+                  marginRight: 4,
+                  cursor: 'pointer',
+                }}
+              >
+                {tabs.map(tab => <option key={tab.id} value={tab.id}>{tab.name}</option>)}
+              </select>
+            )}
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={handleRefresh}

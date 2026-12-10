@@ -62,7 +62,7 @@ Defaults to `./projects/` (gitignored).
   DESIGN.md                  design tokens (Google design.md spec — YAML front-matter)
   FEEL.md                    motion, composition, atmospherics (prose)
   design-reference.html      auto-generated live view of DESIGN.md + FEEL.md
-  frames.json                [{ id, name, file }]
+  frames.json                { tabs?: [{ id, name }], frames: [{ id, name, file, tab? }] }
   .opendesign/layout.json    { [frameId]: { x, y, w, h } }
   <frame-id>.html            one file per frame, fully self-contained
 ```
@@ -82,6 +82,8 @@ Mounted at `/api` on the dev server.
 | `GET` | `/api/workspace` | List projects root + project paths |
 | `GET` / `POST` | `/api/projects` | List / create projects |
 | `GET` | `/api/projects/:id/manifest` | Read `frames.json` |
+| `POST` | `/api/projects/:id/tabs` | Add a tab (`name`, optional `id`) |
+| `PATCH` / `DELETE` | `/api/projects/:id/tabs/:tabId` | Rename a tab / delete an empty tab |
 | `GET` | `/api/projects/:id/layout` | Read `.opendesign/layout.json` |
 | `GET` | `/api/projects/:id/design` | Parsed DESIGN.md tokens + sections, plus FEEL.md |
 | `GET` | `/api/projects/:id/tokens.css` | CSS variables generated from design tokens |
@@ -116,6 +118,22 @@ The same skills are mirrored for other CLI coding agents so you can use whicheve
 | [Gemini CLI](https://geminicli.com) | `GEMINI.md` | `.gemini/commands/<name>.toml` |
 
 `AGENTS.md` and `GEMINI.md` are symlinks to `CLAUDE.md`, and `.opencode/commands/*.md` are symlinks to the Claude `SKILL.md` files — they stay in sync automatically. The Gemini TOML files are hand-maintained copies because the format differs.
+
+## Tabs
+
+A project can split its canvas into tabs, like pages in a design file: one tab per flow, feature or screen family. Each tab is its own canvas with its own view, and only its frames are mounted, so big projects stay fast.
+
+- **+** adds a tab, double-click renames it, and an empty tab shows **×** to delete it. Arrow keys move between tabs.
+- The menu in a frame's title bar moves it to another tab. Moves can be undone.
+- The open tab is in the URL (`/p/my-project?tab=checkout`), so a link opens on the right tab.
+- In `frames.json`, tabs are a list and each frame names its tab. A frame without `tab` shows on the first tab; a project without `tabs` is one canvas, as before.
+
+```json
+{
+  "tabs": [{ "id": "onboarding", "name": "Onboarding" }, { "id": "checkout", "name": "Checkout" }],
+  "frames": [{ "id": "cart", "name": "Cart", "file": "cart.html", "tab": "checkout" }]
+}
+```
 
 ## Tokens panel
 

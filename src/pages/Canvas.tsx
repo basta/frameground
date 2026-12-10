@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -9,6 +9,8 @@ import {
   Controls,
   type NodeChange,
   type Node,
+  type Rect,
+  type Viewport,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { HtmlFrameNode } from '../shapes/HtmlFrameNode'
@@ -18,17 +20,38 @@ import { useDesignDoc } from '../hooks/useDesignDoc'
 import { useSuggestions } from '../hooks/useSuggestions'
 import { TokensSyncContext } from '../context/TokensSyncContext'
 import { FrameEditContext } from '../context/FrameEditContext'
+import { TabsContext } from '../context/TabsContext'
+import { TabBar } from '../components/TabBar'
 import { ProjectEventsProvider } from '../lib/ProjectEventsProvider'
 import { TokensPanel } from '../components/TokensPanel'
 import { ChatDock } from '../components/ChatDock'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { HelperLines } from '../components/HelperLines'
-import { dismissSuggestion } from '../lib/api'
+import { createTab, deleteTab, dismissSuggestion, renameTab } from '../lib/api'
+import type { TabEntry } from '../lib/manifest'
+import { resolveActiveTab } from '../../shared/tabs.ts'
+import type { HtmlFrameData } from '../shapes/HtmlFrameShape'
 import { getHelperLines } from '../lib/helperLines'
 import { useSettings } from '../hooks/useSettings'
 import type { LayoutChange } from '../../shared/canvasEdits.ts'
 
 const nodeTypes = { 'html-frame': HtmlFrameNode }
+
+// Bounds from each frame's stored position and size. Frames that were just
+// shown aren't measured yet, so React Flow's own fitView would skip them.
+function frameBounds(nodes: Node[]): Rect | null {
+  if (nodes.length === 0) return null
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity
+  for (const n of nodes) {
+    const w = Number(n.width ?? n.style?.width ?? 0)
+    const h = Number(n.height ?? n.style?.height ?? 0)
+    x1 = Math.min(x1, n.position.x)
+    y1 = Math.min(y1, n.position.y)
+    x2 = Math.max(x2, n.position.x + w)
+    y2 = Math.max(y2, n.position.y + h)
+  }
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+}
 
 function toKebab(s: string): string {
   return s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
@@ -57,11 +80,19 @@ function buildOverridesCss(overrides: Map<string, string>): string {
 
 function CanvasInner({ projectId }: { projectId: string }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
-  const { loading, edit, undo, redo, canUndo, canRedo, error, setLayoutInteraction } = useCanvasEdits(projectId, setNodes)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const requestedTabRef = useRef(requestedTab)
+  useLayoutEffect(() => { requestedTabRef.current = requestedTab }, [requestedTab])
+  const getRequestedTab = useCallback(() => requestedTabRef.current, [])
+  const {
+    loading, edit, undo, redo, canUndo, canRedo, error, setLayoutInteraction, tabs, refresh,
+  } = useCanvasEdits(projectId, setNodes, getRequestedTab)
+  const activeTab = resolveActiveTab(tabs, requestedTab)
   const { tokensCss } = useTokenSync(projectId)
   const { design } = useDesignDoc(projectId)
   const { suggestions } = useSuggestions(projectId)
-  const { getNodes, getViewport, fitView } = useReactFlow()
+  const { getNode, getNodes, getViewport, setViewport, fitView, fitBounds } = useReactFlow()
 
   const [panelOpen, setPanelOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
@@ -71,6 +102,94 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   const settings = useSettings(projectId)
   const { snap: snapEnabled, snapPx, fitDurationMs } = settings.global.canvas
+
+  // Tabs: each tab is its own page of the canvas, with its own remembered viewport.
+  const viewports = useRef(new Map<string, Viewport>())
+  const shownTab = useRef<string | null | undefined>(undefined)
+  const pendingFocus = useRef<string | null>(null)
+
+  const selectTab = useCallback((tabId: string) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.set('tab', tabId)
+      return next
+    }, { replace: true })
+  }, [setSearchParams])
+
+  useEffect(() => {
+    const previous = shownTab.current
+    if (previous === activeTab) return
+    shownTab.current = activeTab
+    setNodes(nds => nds.map(n => {
+      const hidden = activeTab !== null && (n.data as HtmlFrameData).tab !== activeTab
+      return (n.hidden ?? false) === hidden ? n : { ...n, hidden }
+    }))
+    if (previous === undefined) return // first render: React Flow's own fitView handles it
+    if (previous !== null) viewports.current.set(previous, getViewport())
+    const focus = pendingFocus.current
+    pendingFocus.current = null
+    const saved = activeTab === null ? undefined : viewports.current.get(activeTab)
+    const shown = getNodes().filter(n => activeTab === null || (n.data as HtmlFrameData).tab === activeTab)
+    const bounds = frameBounds(focus ? shown.filter(n => n.id === focus) : shown)
+    if (focus && bounds) {
+      fitBounds(bounds, { padding: 0.1, duration: fitDurationMs })
+    } else if (saved) {
+      setViewport(saved)
+    } else if (bounds) {
+      fitBounds(bounds, { padding: 0.05 })
+    }
+  }, [activeTab, setNodes, getNodes, getViewport, setViewport, fitBounds, fitDurationMs])
+
+  const tabCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const node of nodes) {
+      const tab = (node.data as HtmlFrameData).tab
+      if (tab !== null) counts.set(tab, (counts.get(tab) ?? 0) + 1)
+    }
+    return counts
+  }, [nodes])
+
+  const handleAddTab = useCallback(async () => {
+    const name = prompt('Tab name:')
+    if (!name?.trim()) return
+    try {
+      const { tab } = await createTab(projectId, name)
+      refresh()
+      selectTab(tab.id)
+    } catch (e) {
+      alert(`Could not add the tab. ${(e as Error).message}`)
+    }
+  }, [projectId, refresh, selectTab])
+
+  const handleRenameTab = useCallback(async (tab: TabEntry) => {
+    const name = prompt('Tab name:', tab.name)
+    if (name === null || !name.trim() || name === tab.name) return
+    try {
+      await renameTab(projectId, tab.id, name)
+      refresh()
+    } catch (e) {
+      alert(`Could not rename the tab. ${(e as Error).message}`)
+    }
+  }, [projectId, refresh])
+
+  const handleDeleteTab = useCallback(async (tab: TabEntry) => {
+    if (!confirm(`Delete the empty tab "${tab.name}"?`)) return
+    try {
+      await deleteTab(projectId, tab.id)
+      const index = tabs.findIndex(t => t.id === tab.id)
+      const neighbour = tabs[index - 1] ?? tabs[index + 1]
+      if (neighbour) selectTab(neighbour.id)
+      refresh()
+    } catch (e) {
+      alert(`Could not delete the tab. ${(e as Error).message}`)
+    }
+  }, [projectId, refresh, tabs, selectTab])
+
+  const moveFrame = useCallback((frameId: string, tabId: string) => {
+    edit({ type: 'move', id: frameId, tab: tabId })
+  }, [edit])
+
+  const tabsValue = useMemo(() => ({ tabs, moveFrame }), [tabs, moveFrame])
 
   const overridesCss = useMemo(() => buildOverridesCss(overrides), [overrides])
   const tokensSyncValue = useMemo(() => ({ tokensCss, overridesCss }), [tokensCss, overridesCss])
@@ -137,8 +256,14 @@ function CanvasInner({ projectId }: { projectId: string }) {
   }, [undo, redo])
 
   const jumpToFrame = useCallback((frameId: string) => {
+    const tab = (getNode(frameId)?.data as HtmlFrameData | undefined)?.tab ?? null
+    if (tab !== null && tab !== activeTab) {
+      pendingFocus.current = frameId
+      selectTab(tab)
+      return
+    }
     fitView({ nodes: [{ id: frameId }], duration: fitDurationMs, maxZoom: 1.2 })
-  }, [fitView, fitDurationMs])
+  }, [getNode, fitView, fitDurationMs, activeTab, selectTab])
 
   const frameIds = useMemo(() => nodes.map(n => n.id), [nodes])
 
@@ -154,7 +279,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
         setLayoutInteraction(change.id, true)
         if (snapEnabled) {
           const zoom = getViewport().zoom
-          const lines = getHelperLines(change, getNodes(), snapPx / zoom)
+          const lines = getHelperLines(change, getNodes().filter(n => !n.hidden), snapPx / zoom)
           if (lines.snapPosition.x !== undefined) change.position.x = lines.snapPosition.x
           if (lines.snapPosition.y !== undefined) change.position.y = lines.snapPosition.y
           nextLines = { horizontal: lines.horizontal, vertical: lines.vertical }
@@ -184,6 +309,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   return (
     <FrameEditContext.Provider value={edit}>
+    <TabsContext.Provider value={tabsValue}>
     <TokensSyncContext.Provider value={tokensSyncValue}>
     <div style={{ position: 'fixed', inset: 0, display: 'flex' }}>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
@@ -205,6 +331,15 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <span style={{ margin: '0 8px', color: '#ccc' }}>/</span>
           <span style={{ fontWeight: 600 }}>{projectId}</span>
         </div>
+        <TabBar
+          tabs={tabs}
+          activeTab={activeTab}
+          counts={tabCounts}
+          onSelect={selectTab}
+          onAdd={handleAddTab}
+          onRename={handleRenameTab}
+          onDelete={handleDeleteTab}
+        />
         <div
           style={{
             position: 'absolute',
@@ -328,6 +463,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       )}
     </div>
     </TokensSyncContext.Provider>
+    </TabsContext.Provider>
     </FrameEditContext.Provider>
   )
 }

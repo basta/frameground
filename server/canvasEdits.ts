@@ -4,6 +4,7 @@ import { readLayout, writeLayout } from './layout.ts'
 import { readManifest, writeManifest } from './manifest.ts'
 import { resolveFrameFile, validProjectId } from './projects.ts'
 import type { FrameEntry, Layout, LayoutEntry, Manifest } from './types.ts'
+import { isTabId } from '../shared/tabs.ts'
 
 export class CanvasEditConflict extends Error {}
 
@@ -18,6 +19,11 @@ function isFrameId(value: unknown): value is string {
 function isFrame(value: unknown): value is FrameEntry {
   return isRecord(value) && isFrameId(value.id)
     && typeof value.name === 'string' && typeof value.file === 'string'
+    && (value.tab === undefined || isTabId(value.tab))
+}
+
+function isTabOrNull(value: unknown): value is string | null {
+  return value === null || isTabId(value)
 }
 
 function isLayoutPatch(value: unknown): value is LayoutPatch {
@@ -44,6 +50,9 @@ export function isCanvasEdit(value: unknown): value is CanvasEdit {
     case 'rename':
       return isFrameId(value.id) && typeof value.name === 'string'
         && (value.expectedName === undefined || typeof value.expectedName === 'string')
+    case 'move':
+      return isFrameId(value.id) && isTabOrNull(value.tab)
+        && (value.expectedTab === undefined || isTabOrNull(value.expectedTab))
     case 'delete':
       return isFrameId(value.id) && (value.expected === undefined || (
         isRecord(value.expected) && isFrame(value.expected.frame) && isStoredLayout(value.expected.layout)
@@ -109,7 +118,7 @@ export function applyCanvasEdit(projectId: string, edit: CanvasEdit): CanvasEdit
 
   const manifest = readManifest(projectId)
   if (edit.type === 'restore') {
-    const { id, name, file } = edit.frame
+    const { id, name, file, tab } = edit.frame
     if (manifest.frames.some(frame => frame.id === id)) {
       throw new CanvasEditConflict('A frame with this ID already exists.')
     }
@@ -120,7 +129,7 @@ export function applyCanvasEdit(projectId: string, edit: CanvasEdit): CanvasEdit
 
     const layout = readLayout(projectId)
     if (Object.hasOwn(layout, id)) throw new CanvasEditConflict('A layout for this frame already exists.')
-    const frame = { id, name, file }
+    const frame: FrameEntry = tab === undefined ? { id, name, file } : { id, name, file, tab }
     manifest.frames.splice(edit.index, 0, frame)
     const nextLayout = edit.layout === null ? layout : { ...layout, [id]: edit.layout }
     saveFrameMembership(projectId, manifest, layout, nextLayout)
@@ -139,6 +148,21 @@ export function applyCanvasEdit(projectId: string, edit: CanvasEdit): CanvasEdit
     manifest.frames[index] = { ...frame, name: edit.name }
     writeManifest(projectId, manifest)
     return { type: 'rename', id: edit.id, name: frame.name, expectedName: edit.name }
+  }
+
+  if (edit.type === 'move') {
+    const current = frame.tab ?? null
+    if (edit.expectedTab !== undefined && current !== edit.expectedTab) {
+      throw new CanvasEditConflict('The frame has moved to another tab since this edit.')
+    }
+    if (edit.tab !== null && !manifest.tabs?.some(tab => tab.id === edit.tab)) {
+      throw new CanvasEditConflict('That tab no longer exists.')
+    }
+    if (current === edit.tab) return null
+    // Moving to "no tab" drops the field: JSON.stringify leaves out undefined.
+    manifest.frames[index] = { ...frame, tab: edit.tab ?? undefined }
+    writeManifest(projectId, manifest)
+    return { type: 'move', id: edit.id, tab: current, expectedTab: edit.tab }
   }
 
   const layout = readLayout(projectId)

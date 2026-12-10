@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'http'
 import fs from 'fs'
 import path from 'path'
 import { createProject, listProjects, projectDir, projectExists, projectsRoot, resolveFrameFile, validProjectId } from './projects.ts'
-import { appendFrame, patchFrame, readManifest, removeFrame } from './manifest.ts'
+import { TabError, addTab, appendFrame, hasTab, patchFrame, readManifest, removeFrame, removeTab, renameTab } from './manifest.ts'
 import { patchLayoutEntry, readLayout, removeLayoutEntry } from './layout.ts'
 import { readProjectDesign, tokensToCss, writeDesignTokens } from './design.ts'
 import { isValidSuggestionId, listSuggestions, removeSuggestion } from './suggestions.ts'
@@ -157,12 +157,63 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   },
   {
     method: 'POST',
+    pattern: /^\/api\/projects\/([^/]+)\/tabs$/,
+    handler: async (req, res, m) => {
+      const [, id] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      const body = (await readBody(req)) as { id?: unknown; name?: unknown }
+      const name = asString(body.name)
+      if (name === null) return error(res, 400, 'name required')
+      if (body.id !== undefined && asString(body.id) === null) return error(res, 400, 'Invalid tab id')
+      try {
+        const tab = addTab(id, name, asString(body.id) ?? undefined)
+        json(res, 201, { tab, tabs: readManifest(id).tabs ?? [] })
+      } catch (e) {
+        if (!(e instanceof TabError)) throw e
+        error(res, e.status, e.message)
+      }
+    },
+  },
+  {
+    method: 'PATCH',
+    pattern: /^\/api\/projects\/([^/]+)\/tabs\/([^/]+)$/,
+    handler: async (req, res, m) => {
+      const [, id, tabId] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      const body = (await readBody(req)) as { name?: unknown }
+      const name = asString(body.name)
+      if (name === null) return error(res, 400, 'name required')
+      try {
+        json(res, 200, renameTab(id, tabId, name))
+      } catch (e) {
+        if (!(e instanceof TabError)) throw e
+        error(res, e.status, e.message)
+      }
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/projects\/([^/]+)\/tabs\/([^/]+)$/,
+    handler: (_req, res, m) => {
+      const [, id, tabId] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      try {
+        removeTab(id, tabId)
+        json(res, 200, { ok: true })
+      } catch (e) {
+        if (!(e instanceof TabError)) throw e
+        error(res, e.status, e.message)
+      }
+    },
+  },
+  {
+    method: 'POST',
     pattern: /^\/api\/projects\/([^/]+)\/frames$/,
     handler: async (req, res, m) => {
       const [, id] = m
       if (!projectExists(id)) return error(res, 404, 'Project not found')
       const body = (await readBody(req)) as {
-        id?: unknown; name?: unknown; file?: unknown; html?: unknown
+        id?: unknown; name?: unknown; file?: unknown; html?: unknown; tab?: unknown
         x?: unknown; y?: unknown; w?: unknown; h?: unknown
       }
       const frameId = asString(body.id)
@@ -172,11 +223,13 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
       if (!name || !file) return error(res, 400, 'name and file required')
       const resolved = resolveFrameFile(id, file)
       if (!resolved) return error(res, 400, 'Invalid file path')
+      const tab = body.tab === undefined ? null : asString(body.tab)
+      if (body.tab !== undefined && (tab === null || !hasTab(readManifest(id), tab))) return error(res, 400, 'Unknown tab')
 
       const html = asString(body.html)
       if (html !== null) fs.writeFileSync(resolved, html)
 
-      const entry: FrameEntry = { id: frameId, name, file }
+      const entry: FrameEntry = tab === null ? { id: frameId, name, file } : { id: frameId, name, file, tab }
       try {
         appendFrame(id, entry)
       } catch (e) {
@@ -199,12 +252,19 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
     handler: async (req, res, m) => {
       const [, id, frameId] = m
       if (!projectExists(id)) return error(res, 404, 'Project not found')
-      const body = (await readBody(req)) as { name?: unknown; file?: unknown }
+      const body = (await readBody(req)) as { name?: unknown; file?: unknown; tab?: unknown }
       const patch: Partial<Omit<FrameEntry, 'id'>> = {}
       const name = asString(body.name); if (name !== null) patch.name = name
       const file = asString(body.file); if (file !== null) {
         if (!resolveFrameFile(id, file)) return error(res, 400, 'Invalid file path')
         patch.file = file
+      }
+      if (body.tab === null) {
+        patch.tab = undefined
+      } else if (body.tab !== undefined) {
+        const tab = asString(body.tab)
+        if (tab === null || !hasTab(readManifest(id), tab)) return error(res, 400, 'Unknown tab')
+        patch.tab = tab
       }
       const updated = patchFrame(id, frameId, patch)
       if (!updated) return error(res, 404, 'Frame not found')
