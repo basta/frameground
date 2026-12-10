@@ -595,3 +595,88 @@ describe('project settings', () => {
     expect(fs.existsSync(path.join(tmp, 'demo', '.opendesign', 'settings.json'))).toBe(false)
   })
 })
+
+describe('comments', () => {
+  beforeEach(createDemo)
+
+  function send(method: string, url: string, body?: unknown) {
+    return fetch(`${baseUrl}${url}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  }
+
+  async function threads() {
+    return (await getJson(await fetch(`${baseUrl}/api/projects/demo/comments`))).threads
+  }
+
+  const pin = { frameId: 'design-reference', x: 120.4, y: 48, text: 'Make the title bigger' }
+
+  test('a project starts with no comments', async () => {
+    expect(await threads()).toEqual([])
+  })
+
+  test('creates a thread on a frame, one file per thread', async () => {
+    const res = await send('POST', '/api/projects/demo/comments', { ...pin, target: { selector: 'h1', tag: 'h1', text: 'Design', junk: 1 } })
+    expect(res.status).toBe(201)
+    const thread = await getJson(res)
+    expect(thread).toMatchObject({
+      frameId: 'design-reference', x: 120, y: 48, resolved: false,
+      target: { selector: 'h1', tag: 'h1', text: 'Design' },
+      messages: [{ author: 'user', text: 'Make the title bigger' }],
+    })
+    expect(thread.target).not.toHaveProperty('junk')
+    const file = path.join(tmp, 'demo', '.opendesign', 'comments', `${thread.id}.json`)
+    expect(fs.existsSync(file)).toBe(true)
+    expect(JSON.parse(fs.readFileSync(file, 'utf-8'))).not.toHaveProperty('id')
+    expect(await threads()).toHaveLength(1)
+  })
+
+  test('refuses unknown frames, missing text and bad coordinates', async () => {
+    expect((await send('POST', '/api/projects/demo/comments', { ...pin, frameId: 'nope' })).status).toBe(400)
+    expect((await send('POST', '/api/projects/demo/comments', { ...pin, text: '  ' })).status).toBe(400)
+    expect((await send('POST', '/api/projects/demo/comments', { ...pin, x: 'a' })).status).toBe(400)
+    expect((await send('POST', '/api/projects/demo/comments', { ...pin, y: null })).status).toBe(400)
+    expect(await threads()).toEqual([])
+  })
+
+  test('replies, resolves, reopens and deletes a thread', async () => {
+    const { id } = await getJson(await send('POST', '/api/projects/demo/comments', pin))
+    const reply = await send('POST', `/api/projects/demo/comments/${id}/messages`, { text: 'Done: 32px → 48px', author: 'agent' })
+    expect(reply.status).toBe(201)
+    expect((await getJson(reply)).messages.map((m: { author: string }) => m.author)).toEqual(['user', 'agent'])
+    expect((await getJson(await send('PATCH', `/api/projects/demo/comments/${id}`, { resolved: true }))).resolved).toBe(true)
+    expect((await getJson(await send('PATCH', `/api/projects/demo/comments/${id}`, { resolved: false }))).resolved).toBe(false)
+    expect((await send('PATCH', `/api/projects/demo/comments/${id}`, { resolved: 'yes' })).status).toBe(400)
+    expect((await send('DELETE', `/api/projects/demo/comments/${id}`)).status).toBe(200)
+    expect((await send('DELETE', `/api/projects/demo/comments/${id}`)).status).toBe(404)
+    expect((await send('POST', '/api/projects/demo/comments/../messages', { text: 'x' })).status).toBe(404)
+  })
+
+  test('keeps fields an agent added by hand and skips malformed files', async () => {
+    const { id } = await getJson(await send('POST', '/api/projects/demo/comments', pin))
+    const dir = path.join(tmp, 'demo', '.opendesign', 'comments')
+    const file = path.join(dir, `${id}.json`)
+    const raw = JSON.parse(fs.readFileSync(file, 'utf-8'))
+    raw.priority = 'high'
+    raw.messages.push({ id: 'agent-1', author: 'agent', text: 'Fixed', createdAt: '2026-12-10T00:00:00Z', commit: 'abc123' })
+    fs.writeFileSync(file, JSON.stringify(raw))
+    fs.writeFileSync(path.join(dir, 'broken.json'), '{ nope')
+    fs.writeFileSync(path.join(dir, 'no-frame.json'), JSON.stringify({ x: 1, y: 2 }))
+
+    await send('POST', `/api/projects/demo/comments/${id}/messages`, { text: 'Thanks' })
+    const stored = JSON.parse(fs.readFileSync(file, 'utf-8'))
+    expect(stored.priority).toBe('high')
+    expect(stored.messages[1]).toMatchObject({ author: 'agent', commit: 'abc123' })
+    expect(stored.messages.map((m: { text: string }) => m.text)).toEqual(['Make the title bigger', 'Fixed', 'Thanks'])
+    expect((await threads()).map((t: { id: string }) => t.id)).toEqual([id])
+  })
+
+  test('keeps threads of a deleted frame', async () => {
+    await send('POST', '/api/projects/demo/frames', { id: 'a', name: 'A', file: 'a.html', html: '<p>a</p>' })
+    await send('POST', '/api/projects/demo/comments', { ...pin, frameId: 'a' })
+    await send('DELETE', '/api/projects/demo/frames/a')
+    expect((await threads()).map((t: { frameId: string }) => t.frameId)).toEqual(['a'])
+  })
+})

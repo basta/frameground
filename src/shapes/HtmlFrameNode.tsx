@@ -3,6 +3,7 @@ import { NodeResizer, type NodeProps, type OnResizeEnd } from '@xyflow/react'
 import { FRAME_TITLE_HEIGHT, type HtmlFrameData } from './HtmlFrameShape'
 import { FrameEditContext } from '../context/FrameEditContext'
 import { TokensSyncContext } from '../context/TokensSyncContext'
+import { FrameComments } from '../comments/FrameComments'
 
 function hoistImports(css: string): string {
   const seen = new Set<string>()
@@ -173,6 +174,7 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
           }}
         />
       </div>
+      <FrameComments frameId={id} iframeRef={iframeRef} />
     </>
   )
 }

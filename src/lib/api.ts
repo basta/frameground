@@ -137,3 +137,56 @@ export function setAgentModel(projectId: string, modelId: string): Promise<SetMo
     body: JSON.stringify({ modelId }),
   })
 }
+
+export interface CommentMessage {
+  id: string
+  author: string
+  text: string
+  createdAt: string
+}
+
+export interface CommentTarget {
+  selector?: string
+  tag?: string
+  text?: string
+}
+
+export interface CommentThread {
+  id: string
+  frameId: string
+  x: number
+  y: number
+  resolved: boolean
+  createdAt: string
+  target?: CommentTarget
+  messages: CommentMessage[]
+}
+
+export function fetchComments(projectId: string): Promise<{ threads: CommentThread[] }> {
+  return req(`/api/projects/${projectId}/comments`)
+}
+
+export function createComment(
+  projectId: string,
+  body: { frameId: string; x: number; y: number; text: string; target?: CommentTarget },
+): Promise<CommentThread> {
+  return req(`/api/projects/${projectId}/comments`, { method: 'POST', body: JSON.stringify(body) })
+}
+
+export function replyToComment(projectId: string, threadId: string, text: string): Promise<CommentThread> {
+  return req(`/api/projects/${projectId}/comments/${encodeURIComponent(threadId)}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  })
+}
+
+export function setCommentResolved(projectId: string, threadId: string, resolved: boolean): Promise<CommentThread> {
+  return req(`/api/projects/${projectId}/comments/${encodeURIComponent(threadId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ resolved }),
+  })
+}
+
+export function deleteComment(projectId: string, threadId: string): Promise<{ ok: true }> {
+  return req(`/api/projects/${projectId}/comments/${encodeURIComponent(threadId)}`, { method: 'DELETE' })
+}

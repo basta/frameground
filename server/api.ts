@@ -6,6 +6,7 @@ import { appendFrame, patchFrame, readManifest, removeFrame } from './manifest.t
 import { patchLayoutEntry, readLayout, removeLayoutEntry } from './layout.ts'
 import { readProjectDesign, tokensToCss, writeDesignTokens } from './design.ts'
 import { isValidSuggestionId, listSuggestions, removeSuggestion } from './suggestions.ts'
+import { CommentError, addMessage, createThread, listComments, removeThread, setResolved } from './comments.ts'
 import { subscribe } from './watcher.ts'
 import { promptChat, cancelChat, resetChat, respondPermission, restartAllSessions, subscribeChat, testAgent, getModels, setModel } from './acp.ts'
 import { getAdapter } from './agents.ts'
@@ -45,6 +46,15 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
     })
     req.on('error', reject)
   })
+}
+
+async function commentRoute(res: ServerResponse, status: number, run: () => unknown): Promise<void> {
+  try {
+    json(res, status, run())
+  } catch (e) {
+    if (!(e instanceof CommentError)) throw e
+    error(res, e.status, e.message)
+  }
 }
 
 function asString(v: unknown): string | null {
@@ -264,6 +274,58 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
       const ok = removeSuggestion(id, sid)
       if (!ok) return error(res, 404, 'Suggestion not found')
       json(res, 200, { ok: true })
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/api\/projects\/([^/]+)\/comments$/,
+    handler: (_req, res, m) => {
+      const [, id] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      json(res, 200, { threads: listComments(id) })
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/projects\/([^/]+)\/comments$/,
+    handler: async (req, res, m) => {
+      const [, id] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      const body = (await readBody(req)) as Record<string, unknown>
+      const frameId = asString(body.frameId)
+      if (!frameId || !readManifest(id).frames.some(f => f.id === frameId)) return error(res, 400, 'Unknown frame')
+      await commentRoute(res, 201, () => createThread(id, { ...body, frameId, x: body.x, y: body.y, text: body.text }))
+    },
+  },
+  {
+    method: 'POST',
+    pattern: /^\/api\/projects\/([^/]+)\/comments\/([^/]+)\/messages$/,
+    handler: async (req, res, m) => {
+      const [, id, threadId] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      const body = (await readBody(req)) as Record<string, unknown>
+      await commentRoute(res, 201, () => addMessage(id, threadId, { text: body.text, author: body.author }))
+    },
+  },
+  {
+    method: 'PATCH',
+    pattern: /^\/api\/projects\/([^/]+)\/comments\/([^/]+)$/,
+    handler: async (req, res, m) => {
+      const [, id, threadId] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      const body = (await readBody(req)) as Record<string, unknown>
+      if (typeof body.resolved !== 'boolean') return error(res, 400, 'resolved must be true or false')
+      const resolved = body.resolved
+      await commentRoute(res, 200, () => setResolved(id, threadId, resolved))
+    },
+  },
+  {
+    method: 'DELETE',
+    pattern: /^\/api\/projects\/([^/]+)\/comments\/([^/]+)$/,
+    handler: async (_req, res, m) => {
+      const [, id, threadId] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      await commentRoute(res, 200, () => { removeThread(id, threadId); return { ok: true } })
     },
   },
   {

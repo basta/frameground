@@ -23,6 +23,9 @@ import { TokensPanel } from '../components/TokensPanel'
 import { ChatDock } from '../components/ChatDock'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { HelperLines } from '../components/HelperLines'
+import { useComments } from '../comments/useComments'
+import { CommentsContext } from '../comments/CommentsContext'
+import { CommentPopover } from '../comments/CommentPopover'
 import { dismissSuggestion } from '../lib/api'
 import { getHelperLines } from '../lib/helperLines'
 import { useSettings } from '../hooks/useSettings'
@@ -66,6 +69,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const comments = useComments(projectId)
+  const { setCommentMode, show: showComment } = comments
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map())
   const [helperLines, setHelperLines] = useState<{ horizontal?: number; vertical?: number }>({})
 
@@ -121,7 +126,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
         }
         return
       }
-      if (e.key === 't' || e.key === 'T') {
+      if (e.key === 'Escape') {
+        setCommentMode(false)
+        showComment(null)
+      } else if (e.shiftKey && (e.key === 'c' || e.key === 'C')) {
+        e.preventDefault()
+        setCommentMode(on => !on)
+      } else if (e.key === 't' || e.key === 'T') {
         e.preventDefault()
         setPanelOpen(o => !o)
       } else if (e.key === 'c' || e.key === 'C') {
@@ -134,7 +145,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo])
+  }, [undo, redo, setCommentMode, showComment])
 
   const jumpToFrame = useCallback((frameId: string) => {
     fitView({ nodes: [{ id: frameId }], duration: fitDurationMs, maxZoom: 1.2 })
@@ -184,6 +195,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   return (
     <FrameEditContext.Provider value={edit}>
+    <CommentsContext.Provider value={comments}>
     <TokensSyncContext.Provider value={tokensSyncValue}>
     <div style={{ position: 'fixed', inset: 0, display: 'flex' }}>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
@@ -242,6 +254,14 @@ function CanvasInner({ projectId }: { projectId: string }) {
               ↷
             </button>
           </div>
+          <button
+            onClick={() => setCommentMode(on => !on)}
+            title="Comment mode: click a frame to leave a comment for the agent (Shift+C)"
+            aria-pressed={comments.commentMode}
+            style={comments.commentMode ? { ...toolbarBtnStyle, background: '#2563eb', color: '#fff', borderColor: '#2563eb' } : toolbarBtnStyle}
+          >
+            Comment{comments.openCount > 0 ? ` · ${comments.openCount}` : ''}
+          </button>
           {!chatOpen && (
             <button
               onClick={() => setChatOpen(true)}
@@ -286,6 +306,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
             ))
           }}
           onPaneClick={() => {
+            showComment(null)
             setNodes(nds => nds.map(n =>
               n.data.editMode ? { ...n, data: { ...n.data, editMode: false } } : n
             ))
@@ -294,6 +315,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <Background />
           <Controls />
           <HelperLines horizontal={helperLines.horizontal} vertical={helperLines.vertical} />
+          <CommentPopover />
         </ReactFlow>
       </div>
       {panelOpen && (
@@ -328,6 +350,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       )}
     </div>
     </TokensSyncContext.Provider>
+    </CommentsContext.Provider>
     </FrameEditContext.Provider>
   )
 }
