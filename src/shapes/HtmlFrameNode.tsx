@@ -26,14 +26,24 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
 
   const frameData = data as unknown as HtmlFrameData
 
-  // Run the iframe only while the frame is readable on screen, or selected or
-  // being edited. The selector returns a boolean, so zooming re-renders a
-  // frame only when it switches between live and placeholder.
+  // Run the iframe only while the frame is on or near the screen and readable
+  // there, or is selected or being edited. The selector returns a boolean, so
+  // panning and zooming re-render a frame only when it switches between live
+  // and placeholder.
   const wasLive = useRef(false)
   const pinned = !!selected || frameData.editMode
   const live = useStore(useCallback((s: ReactFlowState) => {
-    const width = s.nodeLookup.get(id)?.measured.width ?? 0
-    return shouldRenderLive(width * s.transform[2], wasLive.current, pinned)
+    const node = s.nodeLookup.get(id)
+    if (!node) return pinned
+    const [tx, ty, zoom] = s.transform
+    const { x, y } = node.internals.positionAbsolute
+    const rect = {
+      x: x * zoom + tx,
+      y: y * zoom + ty,
+      width: (node.measured.width ?? 0) * zoom,
+      height: (node.measured.height ?? 0) * zoom,
+    }
+    return shouldRenderLive(rect, { width: s.width, height: s.height }, wasLive.current, pinned)
   }, [id, pinned]))
   useEffect(() => { wasLive.current = live }, [live])
 

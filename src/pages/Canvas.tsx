@@ -278,7 +278,6 @@ function CanvasInner({ projectId }: { projectId: string }) {
           nodeTypes={nodeTypes}
           nodesConnectable={false}
           fitView
-          onlyRenderVisibleElements
           minZoom={0.02}
           maxZoom={4}
           onNodeDoubleClick={(_, node) => {
