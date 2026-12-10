@@ -1,10 +1,17 @@
+export interface TabEntry {
+  id: string
+  name: string
+}
+
 export interface FrameEntry {
   id: string
   name: string
   file: string
+  tab?: string
 }
 
 export interface Manifest {
+  tabs?: TabEntry[]
   frames: FrameEntry[]
 }
 

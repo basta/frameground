@@ -19,6 +19,7 @@ interface DeletedFrame {
 export type CanvasEdit =
   | { type: 'layout'; changes: LayoutChange[] }
   | { type: 'rename'; id: string; name: string; expectedName?: string }
+  | { type: 'move'; id: string; tab: string | null; expectedTab?: string | null }
   | { type: 'delete'; id: string; expected?: DeletedFrame }
   | ({ type: 'restore'; index: number } & DeletedFrame)
 

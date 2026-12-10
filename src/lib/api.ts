@@ -1,4 +1,4 @@
-import type { Manifest, Layout } from './manifest'
+import type { Manifest, Layout, TabEntry } from './manifest'
 import type { CanvasEdit, CanvasEditResult } from '../../shared/canvasEdits.ts'
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
@@ -27,6 +27,18 @@ export function getManifest(projectId: string): Promise<Manifest> {
 
 export function getLayout(projectId: string): Promise<Layout> {
   return req(`/api/projects/${projectId}/layout`)
+}
+
+export function createTab(projectId: string, name: string): Promise<{ tab: TabEntry; tabs: TabEntry[] }> {
+  return req(`/api/projects/${projectId}/tabs`, { method: 'POST', body: JSON.stringify({ name }) })
+}
+
+export function renameTab(projectId: string, tabId: string, name: string): Promise<TabEntry> {
+  return req(`/api/projects/${projectId}/tabs/${encodeURIComponent(tabId)}`, { method: 'PATCH', body: JSON.stringify({ name }) })
+}
+
+export function deleteTab(projectId: string, tabId: string): Promise<{ ok: true }> {
+  return req(`/api/projects/${projectId}/tabs/${encodeURIComponent(tabId)}`, { method: 'DELETE' })
 }
 
 export function saveCanvasEdit(projectId: string, edit: CanvasEdit): Promise<CanvasEditResult> {

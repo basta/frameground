@@ -28,11 +28,11 @@ PROJECTS_ROOT/
     DESIGN.md              spec-compliant design tokens + canonical prose (Google design.md spec)
     FEEL.md                project-specific prose for motion, spatial composition, backgrounds
     design-reference.html  auto-generated frame that renders DESIGN.md + FEEL.md visually
-    frames.json            [{ id, name, file }]
+    frames.json            { tabs?: [{ id, name }], frames: [{ id, name, file, tab? }] }
     .opendesign/layout.json    { [frameId]: { x, y, w, h } }
     <frame-id>.html
 ```
-Content identity lives in `frames.json`; volatile canvas state (position, size) lives in the sidecar. Keeps manifest git-friendly. `PROJECT.md`, `DESIGN.md`, and `FEEL.md` are seeded with TODO placeholders on project creation and maintained by the `frame` skill. `DESIGN.md` follows Google's [`design.md`](https://github.com/google-labs-code/design.md) spec — YAML front-matter tokens (colors, typography, rounded, spacing, components) plus canonical prose sections. `FEEL.md` holds the non-token creative dimensions the spec doesn't cover. `design-reference.html` fetches structured design data from `/api/projects/:id/design` and auto-refreshes via SSE when either file changes.
+Content identity lives in `frames.json`; its optional `tabs` split the canvas into pages, and a frame's `tab` picks its page (a frame without one shows on the first tab, and a project without `tabs` is one canvas); volatile canvas state (position, size) lives in the sidecar. Keeps manifest git-friendly. `PROJECT.md`, `DESIGN.md`, and `FEEL.md` are seeded with TODO placeholders on project creation and maintained by the `frame` skill. `DESIGN.md` follows Google's [`design.md`](https://github.com/google-labs-code/design.md) spec — YAML front-matter tokens (colors, typography, rounded, spacing, components) plus canonical prose sections. `FEEL.md` holds the non-token creative dimensions the spec doesn't cover. `design-reference.html` fetches structured design data from `/api/projects/:id/design` and auto-refreshes via SSE when either file changes.
 
 **Server**: a Vite plugin (`server/plugin.ts`) serves the HTTP API and streams filesystem events via chokidar. Modules:
 - `server/projects.ts` — list/create/resolve projects under `PROJECTS_ROOT`
@@ -46,10 +46,11 @@ Content identity lives in `frames.json`; volatile canvas state (position, size) 
 
 - `GET  /api/projects` / `POST /api/projects`
 - `GET  /api/projects/:id/manifest`
+- `POST /api/projects/:id/tabs` (add a tab: `name`, optional `id`) · `PATCH|DELETE /api/projects/:id/tabs/:tabId` (rename; delete only when empty)
 - `GET  /api/projects/:id/layout`
 - `GET  /api/projects/:id/design` (parsed DESIGN.md tokens + sections, plus FEEL.md)
 - `POST /api/projects/:id/frames` (creates frame: writes HTML + manifest entry + layout seed)
-- `PATCH /api/projects/:id/frames/:frameId` (rename, change file)
+- `PATCH /api/projects/:id/frames/:frameId` (rename, change file, move to a tab)
 - `DELETE /api/projects/:id/frames/:frameId[?deleteFile=true]`
 - `PATCH /api/projects/:id/layout/:frameId` (x, y, w, h)
 - `GET  /api/projects/:id/events` — SSE stream

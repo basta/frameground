@@ -429,6 +429,112 @@ describe('POST /api/projects/:id/canvas-edits', () => {
   })
 })
 
+describe('tabs', () => {
+  beforeEach(createDemo)
+
+  function send(method: string, url: string, body?: unknown) {
+    return fetch(`${baseUrl}${url}`, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  }
+
+  async function manifest() {
+    return getJson(await fetch(`${baseUrl}/api/projects/demo/manifest`))
+  }
+
+  async function postEdit(edit: CanvasEdit): Promise<CanvasEdit> {
+    const res = await send('POST', '/api/projects/demo/canvas-edits', edit)
+    expect(res.status).toBe(200)
+    const { inverse } = await res.json() as CanvasEditResult
+    if (!inverse) throw new Error('Expected an inverse edit')
+    return inverse
+  }
+
+  test('a project starts without tabs, and adding one makes ids from names', async () => {
+    expect(await manifest()).not.toHaveProperty('tabs')
+    const res = await send('POST', '/api/projects/demo/tabs', { name: 'All Cases' })
+    expect(res.status).toBe(201)
+    expect((await getJson(res)).tab).toEqual({ id: 'all-cases', name: 'All Cases' })
+    await send('POST', '/api/projects/demo/tabs', { name: 'All cases' })
+    const m = await manifest()
+    expect(m.tabs).toEqual([{ id: 'all-cases', name: 'All Cases' }, { id: 'all-cases-2', name: 'All cases' }])
+    // Tabs are written before frames, so they read as the table of contents.
+    const raw = fs.readFileSync(path.join(tmp, 'demo', 'frames.json'), 'utf-8')
+    expect(raw.indexOf('"tabs"')).toBeLessThan(raw.indexOf('"frames"'))
+  })
+
+  test('rejects bad names, bad ids and duplicate ids', async () => {
+    expect((await send('POST', '/api/projects/demo/tabs', { name: '   ' })).status).toBe(400)
+    expect((await send('POST', '/api/projects/demo/tabs', { name: 'X', id: 'Bad Id' })).status).toBe(400)
+    expect((await send('POST', '/api/projects/demo/tabs', { name: 'X', id: 'x' })).status).toBe(201)
+    expect((await send('POST', '/api/projects/demo/tabs', { name: 'Y', id: 'x' })).status).toBe(409)
+  })
+
+  test('renames a tab and refuses to delete one that still shows frames', async () => {
+    await send('POST', '/api/projects/demo/tabs', { name: 'Main', id: 'main' })
+    await send('POST', '/api/projects/demo/tabs', { name: 'Later', id: 'later' })
+    expect((await send('PATCH', '/api/projects/demo/tabs/later', { name: 'Next' })).status).toBe(200)
+    expect((await send('PATCH', '/api/projects/demo/tabs/nope', { name: 'Next' })).status).toBe(404)
+
+    // design-reference has no tab, so it shows on the first tab.
+    expect((await send('DELETE', '/api/projects/demo/tabs/main')).status).toBe(409)
+    expect((await send('DELETE', '/api/projects/demo/tabs/later')).status).toBe(200)
+    expect((await manifest()).tabs).toEqual([{ id: 'main', name: 'Main' }])
+  })
+
+  test('frames are created on a tab and moved with PATCH; unknown tabs are refused', async () => {
+    await send('POST', '/api/projects/demo/tabs', { name: 'One', id: 'one' })
+    await send('POST', '/api/projects/demo/tabs', { name: 'Two', id: 'two' })
+    const frame = { id: 'a', name: 'A', file: 'a.html', html: '<p>a</p>' }
+    expect((await send('POST', '/api/projects/demo/frames', { ...frame, tab: 'nope' })).status).toBe(400)
+    expect((await send('POST', '/api/projects/demo/frames', { ...frame, tab: 'two' })).status).toBe(201)
+    expect((await manifest()).frames.find((f: { id: string }) => f.id === 'a').tab).toBe('two')
+
+    expect((await send('PATCH', '/api/projects/demo/frames/a', { tab: 'nope' })).status).toBe(400)
+    expect((await send('PATCH', '/api/projects/demo/frames/a', { tab: 'one' })).status).toBe(200)
+    expect((await manifest()).frames.find((f: { id: string }) => f.id === 'a').tab).toBe('one')
+    expect((await send('PATCH', '/api/projects/demo/frames/a', { tab: null })).status).toBe(200)
+    expect((await manifest()).frames.find((f: { id: string }) => f.id === 'a')).not.toHaveProperty('tab')
+  })
+
+  test('moving a frame to another tab can be undone and redone', async () => {
+    await send('POST', '/api/projects/demo/tabs', { name: 'One', id: 'one' })
+    await send('POST', '/api/projects/demo/tabs', { name: 'Two', id: 'two' })
+    await send('POST', '/api/projects/demo/frames', { id: 'a', name: 'A', file: 'a.html', html: '<p>a</p>' })
+
+    const undo = await postEdit({ type: 'move', id: 'a', tab: 'two' })
+    expect(undo).toEqual({ type: 'move', id: 'a', tab: null, expectedTab: 'two' })
+    const redo = await postEdit(undo)
+    expect((await manifest()).frames.find((f: { id: string }) => f.id === 'a')).not.toHaveProperty('tab')
+    await postEdit(redo)
+    expect((await manifest()).frames.find((f: { id: string }) => f.id === 'a').tab).toBe('two')
+
+    // A stale undo is refused once the frame has moved again.
+    await postEdit({ type: 'move', id: 'a', tab: 'one' })
+    expect((await send('POST', '/api/projects/demo/canvas-edits', undo)).status).toBe(409)
+    expect((await send('POST', '/api/projects/demo/canvas-edits', { type: 'move', id: 'a', tab: 'gone' })).status).toBe(409)
+  })
+
+  test('restoring a deleted frame puts it back on its tab', async () => {
+    await send('POST', '/api/projects/demo/tabs', { name: 'One', id: 'one' })
+    await send('POST', '/api/projects/demo/tabs', { name: 'Two', id: 'two' })
+    await send('POST', '/api/projects/demo/frames', { id: 'a', name: 'A', file: 'a.html', html: '<p>a</p>', tab: 'two' })
+    const undoDelete = await postEdit({ type: 'delete', id: 'a' })
+    await postEdit(undoDelete)
+    expect((await manifest()).frames.find((f: { id: string }) => f.id === 'a')).toEqual({ id: 'a', name: 'A', file: 'a.html', tab: 'two' })
+  })
+
+  test('ignores malformed tabs in frames.json', async () => {
+    const file = path.join(tmp, 'demo', 'frames.json')
+    const m = JSON.parse(fs.readFileSync(file, 'utf-8'))
+    m.tabs = [{ id: 'ok', name: 'OK' }, { id: 'Bad Id', name: 'x' }, { id: 'ok', name: 'dup' }, 'junk']
+    fs.writeFileSync(file, JSON.stringify(m))
+    expect((await manifest()).tabs).toEqual([{ id: 'ok', name: 'OK' }])
+  })
+})
+
 describe('GET /frames/:projectId/:file', () => {
   beforeEach(async () => {
     await createDemo()
