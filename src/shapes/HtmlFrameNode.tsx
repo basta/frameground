@@ -1,8 +1,9 @@
 import { memo, useCallback, useContext, useEffect, useRef } from 'react'
-import { NodeResizer, type NodeProps, type OnResizeEnd } from '@xyflow/react'
+import { NodeResizer, useStore, type NodeProps, type OnResizeEnd, type ReactFlowState } from '@xyflow/react'
 import { FRAME_TITLE_HEIGHT, type HtmlFrameData } from './HtmlFrameShape'
 import { FrameEditContext } from '../context/FrameEditContext'
 import { TokensSyncContext } from '../context/TokensSyncContext'
+import { shouldRenderLive } from '../lib/frameDetail'
 
 function hoistImports(css: string): string {
   const seen = new Set<string>()
@@ -24,6 +25,27 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
   const { tokensCss, overridesCss } = useContext(TokensSyncContext)
 
   const frameData = data as unknown as HtmlFrameData
+
+  // Run the iframe only while the frame is on or near the screen and readable
+  // there, or is selected or being edited. The selector returns a boolean, so
+  // panning and zooming re-render a frame only when it switches between live
+  // and placeholder.
+  const wasLive = useRef(false)
+  const pinned = !!selected || frameData.editMode
+  const live = useStore(useCallback((s: ReactFlowState) => {
+    const node = s.nodeLookup.get(id)
+    if (!node) return pinned
+    const [tx, ty, zoom] = s.transform
+    const { x, y } = node.internals.positionAbsolute
+    const rect = {
+      x: x * zoom + tx,
+      y: y * zoom + ty,
+      width: (node.measured.width ?? 0) * zoom,
+      height: (node.measured.height ?? 0) * zoom,
+    }
+    return shouldRenderLive(rect, { width: s.width, height: s.height }, wasLive.current, pinned)
+  }, [id, pinned]))
+  useEffect(() => { wasLive.current = live }, [live])
 
   const postTokens = useCallback(() => {
     const raw = overridesCss ? `${tokensCss}\n${overridesCss}` : tokensCss
@@ -159,19 +181,42 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
             </button>
           </div>
         </div>
-        <iframe
-          ref={iframeRef}
-          src={frameData.url}
-          sandbox="allow-scripts allow-same-origin"
-          onLoad={postTokens}
-          style={{
-            width: '100%',
-            flex: 1,
-            border: 'none',
-            pointerEvents: frameData.editMode ? 'auto' : 'none',
-            background: '#fff',
-          }}
-        />
+        {live ? (
+          <iframe
+            ref={iframeRef}
+            src={frameData.url}
+            sandbox="allow-scripts allow-same-origin"
+            onLoad={postTokens}
+            style={{
+              width: '100%',
+              flex: 1,
+              border: 'none',
+              pointerEvents: frameData.editMode ? 'auto' : 'none',
+              background: '#fff',
+            }}
+          />
+        ) : (
+          <div data-testid="frame-placeholder" style={{ flex: 1, display: 'flex', containerType: 'inline-size' }}>
+            <div
+              style={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '8%',
+                background: '#f3f4f6',
+                color: '#6b7280',
+                fontSize: 'clamp(16px, 12cqw, 96px)',
+                fontWeight: 700,
+                lineHeight: 1.1,
+                textAlign: 'center',
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {frameData.name}
+            </div>
+          </div>
+        )}
       </div>
     </>
   )
