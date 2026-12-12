@@ -30,6 +30,7 @@ PROJECTS_ROOT/
     design-reference.html  auto-generated frame that renders DESIGN.md + FEEL.md visually
     frames.json            [{ id, name, file }]
     .opendesign/layout.json    { [frameId]: { x, y, w, h } }
+    .opendesign/comments/<id>.json   comment thread: { frameId, x, y, resolved, target?, messages[] }
     <frame-id>.html
 ```
 Content identity lives in `frames.json`; volatile canvas state (position, size) lives in the sidecar. Keeps manifest git-friendly. `PROJECT.md`, `DESIGN.md`, and `FEEL.md` are seeded with TODO placeholders on project creation and maintained by the `frame` skill. `DESIGN.md` follows Google's [`design.md`](https://github.com/google-labs-code/design.md) spec — YAML front-matter tokens (colors, typography, rounded, spacing, components) plus canonical prose sections. `FEEL.md` holds the non-token creative dimensions the spec doesn't cover. `design-reference.html` fetches structured design data from `/api/projects/:id/design` and auto-refreshes via SSE when either file changes.
@@ -38,6 +39,7 @@ Content identity lives in `frames.json`; volatile canvas state (position, size) 
 - `server/projects.ts` — list/create/resolve projects under `PROJECTS_ROOT`
 - `server/manifest.ts` — atomic read/write of `frames.json`
 - `server/layout.ts` — atomic read/write of `.opendesign/layout.json`
+- `server/comments.ts` — comment threads, one file each in `.opendesign/comments/`; unknown fields are kept on write
 - `server/design.ts` — parse `DESIGN.md` front-matter + read `FEEL.md`
 - `server/watcher.ts` — chokidar + SSE broadcast
 - `server/api.ts` — HTTP routing
@@ -52,6 +54,7 @@ Content identity lives in `frames.json`; volatile canvas state (position, size) 
 - `PATCH /api/projects/:id/frames/:frameId` (rename, change file)
 - `DELETE /api/projects/:id/frames/:frameId[?deleteFile=true]`
 - `PATCH /api/projects/:id/layout/:frameId` (x, y, w, h)
+- `GET|POST /api/projects/:id/comments` · `POST /api/projects/:id/comments/:id/messages` · `PATCH|DELETE /api/projects/:id/comments/:id` (`resolved`)
 - `GET  /api/projects/:id/events` — SSE stream
 
 Frame HTML is served at `/frames/:projectId/:file` for iframe `src` loading.
@@ -67,6 +70,10 @@ The `/frontend-design` skill (defined in `.claude/skills/frontend-design/SKILL.m
 ## Skill: `/port`
 
 The `/port` skill (defined in `.claude/skills/port/SKILL.md` and `skills/port.md`) ports an existing app's screens into a new Frameground project in one shot — one frame per screen. It launches an Explore subagent to identify screens and extract aesthetic signals, writes populated `PROJECT.md` / `DESIGN.md` / `FEEL.md`, then spawns parallel porting subagents that POST each frame via the HTTP API. Frames are inlined snapshots meant for redesign; no round-trip back to the source app. Supports `--redesign` (commits a fresh direction via `/frontend-design`) and `--append` (extend an existing project).
+
+## Skill: `/feedback`
+
+The `/feedback` skill (defined in `.claude/skills/feedback/SKILL.md` and `skills/feedback.md`) works through the comment threads pinned to frames on the canvas (`.opendesign/comments/`). For each open thread it finds the element via the stored `target` hint (selector, tag, text) or the pin's position, edits the frame's HTML, and replies in the thread through the API. It never resolves threads; the user does after checking the change.
 
 ## Skill: `/alternatives`
 
