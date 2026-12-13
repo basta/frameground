@@ -5,6 +5,7 @@ import {
   ReactFlowProvider,
   useNodesState,
   useReactFlow,
+  useKeyPress,
   Background,
   Controls,
   type NodeChange,
@@ -25,6 +26,7 @@ import { SettingsPanel } from '../components/SettingsPanel'
 import { HelperLines } from '../components/HelperLines'
 import { dismissSuggestion } from '../lib/api'
 import { getHelperLines } from '../lib/helperLines'
+import { gateDragging } from '../lib/dragGate'
 import { useSettings } from '../hooks/useSettings'
 import type { LayoutChange } from '../../shared/canvasEdits.ts'
 
@@ -62,6 +64,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const { design } = useDesignDoc(projectId)
   const { suggestions } = useSuggestions(projectId)
   const { getNodes, getViewport, fitView } = useReactFlow()
+
+  // Click a frame to select it, then drag it. Pressing on an unselected frame
+  // pans the canvas; holding Space pans even over the selection.
+  const panKeyHeld = useKeyPress('Space')
+  useEffect(() => {
+    setNodes(nds => gateDragging(nds, panKeyHeld))
+  }, [nodes, panKeyHeld, setNodes])
 
   const [panelOpen, setPanelOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
@@ -277,6 +286,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           onBeforeDelete={handleBeforeDelete}
           nodeTypes={nodeTypes}
           nodesConnectable={false}
+          nodesDraggable={false}
           fitView
           minZoom={0.1}
           maxZoom={4}
