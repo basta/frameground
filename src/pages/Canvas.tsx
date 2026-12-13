@@ -24,6 +24,7 @@ import { TokensPanel } from '../components/TokensPanel'
 import { ChatDock } from '../components/ChatDock'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { HelperLines } from '../components/HelperLines'
+import { FrameSearch } from '../components/FrameSearch'
 import { dismissSuggestion } from '../lib/api'
 import { getHelperLines } from '../lib/helperLines'
 import { gateDragging } from '../lib/dragGate'
@@ -75,6 +76,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map())
   const [helperLines, setHelperLines] = useState<{ horizontal?: number; vertical?: number }>({})
 
@@ -127,6 +129,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
           e.preventDefault()
           if (e.shiftKey) redo()
           else undo()
+        } else if (e.key.toLowerCase() === 'k' || e.code === 'KeyK') {
+          e.preventDefault()
+          setSearchOpen(o => !o)
         }
         return
       }
@@ -150,6 +155,18 @@ function CanvasInner({ projectId }: { projectId: string }) {
   }, [fitView, fitDurationMs])
 
   const frameIds = useMemo(() => nodes.map(n => n.id), [nodes])
+
+  const searchableFrames = useMemo(() => nodes.map(n => {
+    const data = n.data as { name?: string; file?: string }
+    return { id: n.id, name: data.name ?? n.id, file: data.file ?? '' }
+  }), [nodes])
+
+  // Jump to a frame from search: zoom to it and select it.
+  const pickFrame = useCallback((frameId: string) => {
+    setSearchOpen(false)
+    setNodes(nds => nds.map(n => (n.selected ?? false) === (n.id === frameId) ? n : { ...n, selected: n.id === frameId }))
+    fitView({ nodes: [{ id: frameId }], duration: fitDurationMs, maxZoom: 1.2 })
+  }, [setNodes, fitView, fitDurationMs])
 
   const wrappedOnNodesChange = useCallback((changes: NodeChange[]) => {
     let nextLines: { horizontal?: number; vertical?: number } | null = null
@@ -251,6 +268,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
               ↷
             </button>
           </div>
+          <button
+            onClick={() => setSearchOpen(true)}
+            title="Find a frame (⌘K / Ctrl+K)"
+            style={toolbarBtnStyle}
+          >
+            Search
+          </button>
           {!chatOpen && (
             <button
               onClick={() => setChatOpen(true)}
@@ -305,6 +329,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <Controls />
           <HelperLines horizontal={helperLines.horizontal} vertical={helperLines.vertical} />
         </ReactFlow>
+        {searchOpen && (
+          <FrameSearch frames={searchableFrames} onPick={pickFrame} onClose={() => setSearchOpen(false)} />
+        )}
       </div>
       {panelOpen && (
         <TokensPanel
