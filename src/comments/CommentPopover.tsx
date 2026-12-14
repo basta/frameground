@@ -5,6 +5,8 @@ import { FRAME_TITLE_HEIGHT } from '../shapes/HtmlFrameShape'
 import type { CommentMessage } from '../lib/api'
 import { useFrameScroll } from './frameScroll'
 
+/** Matches TEXT_MAX in server/comments.ts. */
+const COMMENT_TEXT_MAX = 4000
 const FONT = '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif'
 const zoomSelector = (s: ReactFlowState) => s.transform[2]
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
@@ -145,6 +147,7 @@ function Composer({ placeholder, submitLabel, autoFocus, onFocus, onCancel, onSu
         ref={ref}
         rows={2}
         value={text}
+        maxLength={COMMENT_TEXT_MAX}
         placeholder={placeholder}
         aria-label={placeholder}
         onFocus={onFocus}

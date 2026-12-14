@@ -168,6 +168,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
   }, [fitView, fitDurationMs])
 
   const frameIds = useMemo(() => nodes.map(n => n.id), [nodes])
+  // Threads of deleted frames have no pin, so they don't count.
+  const openCommentCount = useMemo(
+    () => frameIds.reduce((count, id) => count + (comments.byFrame.get(id)?.length ?? 0), 0),
+    [frameIds, comments.byFrame],
+  )
 
   const searchableFrames = useMemo(() => nodes.map(n => {
     const data = n.data as { name?: string; file?: string }
@@ -296,7 +301,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
             aria-pressed={comments.commentMode}
             style={comments.commentMode ? { ...toolbarBtnStyle, background: '#2563eb', color: '#fff', borderColor: '#2563eb' } : toolbarBtnStyle}
           >
-            Comment{comments.openCount > 0 ? ` · ${comments.openCount}` : ''}
+            Comment{openCommentCount > 0 ? ` · ${openCommentCount}` : ''}
           </button>
           {!chatOpen && (
             <button

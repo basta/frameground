@@ -139,7 +139,9 @@ function readRaw(projectId: string, id: string): Record<string, unknown> {
 function save(projectId: string, id: string, raw: Record<string, unknown>): CommentThread {
   const thread = normalize(id, raw)
   if (!thread) throw new CommentError(400, 'Invalid comment')
-  const { id: _id, ...stored } = thread
+  // Write what was read, plus the change, not the normalized copy: messages
+  // or target fields this server doesn't understand stay in the file.
+  const { id: _id, ...stored } = raw
   void _id
   writeAtomic(threadPath(projectId, id), JSON.stringify(stored, null, 2) + '\n')
   return thread
@@ -174,8 +176,8 @@ export function listComments(projectId: string): CommentThread[] {
 export function createThread(projectId: string, input: {
   frameId: string; x: unknown; y: unknown; text: unknown; author?: unknown; target?: unknown
 }): CommentThread {
-  const x = Number(input.x), y = Number(input.y)
-  if (input.x === null || input.y === null || !Number.isFinite(x) || !Number.isFinite(y)) {
+  const { x, y } = input
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
     throw new CommentError(400, 'x and y must be numbers')
   }
   const text = cleanText(input.text)

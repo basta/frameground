@@ -661,6 +661,9 @@ describe('comments', () => {
     expect((await send('POST', '/api/projects/demo/comments', { ...pin, text: '  ' })).status).toBe(400)
     expect((await send('POST', '/api/projects/demo/comments', { ...pin, x: 'a' })).status).toBe(400)
     expect((await send('POST', '/api/projects/demo/comments', { ...pin, y: null })).status).toBe(400)
+    for (const bad of ['', true, [5], '12']) {
+      expect((await send('POST', '/api/projects/demo/comments', { ...pin, x: bad })).status).toBe(400)
+    }
     expect(await threads()).toEqual([])
   })
 
@@ -674,7 +677,8 @@ describe('comments', () => {
     expect((await send('PATCH', `/api/projects/demo/comments/${id}`, { resolved: 'yes' })).status).toBe(400)
     expect((await send('DELETE', `/api/projects/demo/comments/${id}`)).status).toBe(200)
     expect((await send('DELETE', `/api/projects/demo/comments/${id}`)).status).toBe(404)
-    expect((await send('POST', '/api/projects/demo/comments/../messages', { text: 'x' })).status).toBe(404)
+    // fetch normalizes `..` (also `%2e%2e`) away, so test the id check with a name it leaves alone.
+    expect((await send('POST', '/api/projects/demo/comments/.hidden/messages', { text: 'x' })).status).toBe(400)
   })
 
   test('keeps fields an agent added by hand and skips malformed files', async () => {
@@ -684,6 +688,8 @@ describe('comments', () => {
     const raw = JSON.parse(fs.readFileSync(file, 'utf-8'))
     raw.priority = 'high'
     raw.messages.push({ id: 'agent-1', author: 'agent', text: 'Fixed', createdAt: '2026-12-10T00:00:00Z', commit: 'abc123' })
+    raw.messages.push({ id: 'agent-2', author: 'agent', body: 'not a text field' })
+    raw.target = { selector: 'h1', xpath: '/html/body/h1' }
     fs.writeFileSync(file, JSON.stringify(raw))
     fs.writeFileSync(path.join(dir, 'broken.json'), '{ nope')
     fs.writeFileSync(path.join(dir, 'no-frame.json'), JSON.stringify({ x: 1, y: 2 }))
@@ -692,7 +698,9 @@ describe('comments', () => {
     const stored = JSON.parse(fs.readFileSync(file, 'utf-8'))
     expect(stored.priority).toBe('high')
     expect(stored.messages[1]).toMatchObject({ author: 'agent', commit: 'abc123' })
-    expect(stored.messages.map((m: { text: string }) => m.text)).toEqual(['Make the title bigger', 'Fixed', 'Thanks'])
+    expect(stored.messages.map((m: { text?: string }) => m.text)).toEqual(['Make the title bigger', 'Fixed', undefined, 'Thanks'])
+    expect(stored.messages[2]).toEqual({ id: 'agent-2', author: 'agent', body: 'not a text field' })
+    expect(stored.target).toEqual({ selector: 'h1', xpath: '/html/body/h1' })
     expect((await threads()).map((t: { id: string }) => t.id)).toEqual([id])
   })
 

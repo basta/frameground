@@ -15,7 +15,6 @@ export interface CommentsValue {
   setCommentMode: (on: boolean | ((on: boolean) => boolean)) => void
   /** Open threads by frame id. Resolved threads aren't shown on the canvas. */
   byFrame: Map<string, CommentThread[]>
-  openCount: number
   open: OpenComment | null
   openThread: CommentThread | null
   show: (open: OpenComment | null) => void
@@ -30,6 +29,19 @@ export interface CommentsValue {
 }
 
 const HOVER_CLOSE_MS = 250
+
+/** The server's `{ error }` message from a failed request, not the raw response. */
+function readableError(e: unknown): string {
+  const message = e instanceof Error ? e.message : ''
+  const body = message.indexOf('{')
+  if (body >= 0) {
+    try {
+      const parsed = JSON.parse(message.slice(body)) as { error?: unknown }
+      if (typeof parsed.error === 'string' && parsed.error) return parsed.error
+    } catch { /* not JSON */ }
+  }
+  return 'Could not save the comment.'
+}
 
 export function useComments(projectId: string): CommentsValue {
   const [threads, setThreads] = useState<CommentThread[]>([])
@@ -56,7 +68,8 @@ export function useComments(projectId: string): CommentsValue {
     return map
   }, [threads])
 
-  const openThread = open?.kind === 'thread' ? threads.find(t => t.id === open.id) ?? null : null
+  // A thread resolved or deleted elsewhere closes: its pin is gone too.
+  const openThread = open?.kind === 'thread' ? threads.find(t => t.id === open.id && !t.resolved) ?? null : null
 
   const cancelClose = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current)
@@ -65,6 +78,7 @@ export function useComments(projectId: string): CommentsValue {
 
   const show = useCallback((next: OpenComment | null) => {
     cancelClose()
+    setError(null)
     setOpen(next)
   }, [])
 
@@ -84,7 +98,7 @@ export function useComments(projectId: string): CommentsValue {
       await action()
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the comment.')
+      setError(readableError(e))
       throw e
     } finally {
       reload()
@@ -118,7 +132,7 @@ export function useComments(projectId: string): CommentsValue {
   }, [projectId, run, show])
 
   return {
-    commentMode, setCommentMode, byFrame, openCount: threads.filter(t => !t.resolved).length,
+    commentMode, setCommentMode, byFrame,
     open, openThread, show, hover, startDraft, submitDraft, reply, resolve, remove, error,
   }
 }
