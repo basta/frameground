@@ -24,6 +24,9 @@ import { TokensPanel } from '../components/TokensPanel'
 import { ChatDock } from '../components/ChatDock'
 import { SettingsPanel } from '../components/SettingsPanel'
 import { HelperLines } from '../components/HelperLines'
+import { useComments } from '../comments/useComments'
+import { CommentsContext } from '../comments/CommentsContext'
+import { CommentPopover } from '../comments/CommentPopover'
 import { FrameSearch } from '../components/FrameSearch'
 import { dismissSuggestion } from '../lib/api'
 import { getHelperLines } from '../lib/helperLines'
@@ -76,6 +79,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const [panelOpen, setPanelOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const comments = useComments(projectId)
+  const { setCommentMode, show: showComment, open: openComment } = comments
   const [searchOpen, setSearchOpen] = useState(false)
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map())
   const [helperLines, setHelperLines] = useState<{ horizontal?: number; vertical?: number }>({})
@@ -135,7 +140,15 @@ function CanvasInner({ projectId }: { projectId: string }) {
         }
         return
       }
-      if (e.key === 't' || e.key === 'T') {
+      if (e.key === 'Escape') {
+        // Like Figma: Esc closes the open comment first, then leaves comment mode.
+        // A hover preview doesn't count as open.
+        if (openComment && (openComment.kind === 'draft' || openComment.pinned)) showComment(null)
+        else setCommentMode(false)
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault()
+        setCommentMode(on => !on)
+      } else if (e.key === 't' || e.key === 'T') {
         e.preventDefault()
         setPanelOpen(o => !o)
       } else if (e.key === 'c' || e.key === 'C') {
@@ -148,13 +161,18 @@ function CanvasInner({ projectId }: { projectId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo])
+  }, [undo, redo, setCommentMode, showComment, openComment])
 
   const jumpToFrame = useCallback((frameId: string) => {
     fitView({ nodes: [{ id: frameId }], duration: fitDurationMs, maxZoom: 1.2 })
   }, [fitView, fitDurationMs])
 
   const frameIds = useMemo(() => nodes.map(n => n.id), [nodes])
+  // Threads of deleted frames have no pin, so they don't count.
+  const openCommentCount = useMemo(
+    () => frameIds.reduce((count, id) => count + (comments.byFrame.get(id)?.length ?? 0), 0),
+    [frameIds, comments.byFrame],
+  )
 
   const searchableFrames = useMemo(() => nodes.map(n => {
     const data = n.data as { name?: string; file?: string }
@@ -210,6 +228,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
 
   return (
     <FrameEditContext.Provider value={edit}>
+    <CommentsContext.Provider value={comments}>
     <TokensSyncContext.Provider value={tokensSyncValue}>
     <div style={{ position: 'fixed', inset: 0, display: 'flex' }}>
       <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
@@ -275,6 +294,15 @@ function CanvasInner({ projectId }: { projectId: string }) {
           >
             Search
           </button>
+          <button
+            onClick={() => setCommentMode(on => !on)}
+            title="Comment mode: click a frame to leave a comment for the agent (P)"
+            aria-keyshortcuts="P"
+            aria-pressed={comments.commentMode}
+            style={comments.commentMode ? { ...toolbarBtnStyle, background: '#2563eb', color: '#fff', borderColor: '#2563eb' } : toolbarBtnStyle}
+          >
+            Comment{openCommentCount > 0 ? ` · ${openCommentCount}` : ''}
+          </button>
           {!chatOpen && (
             <button
               onClick={() => setChatOpen(true)}
@@ -320,6 +348,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
             ))
           }}
           onPaneClick={() => {
+            showComment(null)
             setNodes(nds => nds.map(n =>
               n.data.editMode ? { ...n, data: { ...n.data, editMode: false } } : n
             ))
@@ -328,6 +357,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <Background />
           <Controls />
           <HelperLines horizontal={helperLines.horizontal} vertical={helperLines.vertical} />
+          <CommentPopover />
         </ReactFlow>
         {searchOpen && (
           <FrameSearch frames={searchableFrames} onPick={pickFrame} onClose={() => setSearchOpen(false)} />
@@ -365,6 +395,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
       )}
     </div>
     </TokensSyncContext.Provider>
+    </CommentsContext.Provider>
     </FrameEditContext.Provider>
   )
 }

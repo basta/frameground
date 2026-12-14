@@ -274,7 +274,8 @@ Your job:
    EOF
 
    Use a heredoc + JSON file to avoid shell-escaping the HTML. Write the JSON
-   body to a temp file, then `curl --data-binary @<tempfile>`. Delete the temp
+   body to a temp file, then `curl -H 'Content-Type: application/json' --data-binary @<tempfile>`
+   (the server refuses bodies without that header). Delete the temp
    file after.
 
 5. Verify the response was 201. If it wasn't, report the error body.

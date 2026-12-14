@@ -3,6 +3,7 @@ import { NodeResizer, useStore, type NodeProps, type OnResizeEnd, type ReactFlow
 import { FRAME_TITLE_HEIGHT, type HtmlFrameData } from './HtmlFrameShape'
 import { FrameEditContext } from '../context/FrameEditContext'
 import { TokensSyncContext } from '../context/TokensSyncContext'
+import { FrameComments } from '../comments/FrameComments'
 import { shouldRenderLive } from '../lib/frameDetail'
 
 function hoistImports(css: string): string {
@@ -218,6 +219,7 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
           </div>
         )}
       </div>
+      <FrameComments frameId={id} iframeRef={iframeRef} live={live} />
     </>
   )
 }

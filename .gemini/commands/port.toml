@@ -131,7 +131,7 @@ Then launch **N subagents in parallel** — one per screen. Each subagent:
 1. Reads the listed source files (and anything they directly reference).
 2. Produces a single fully self-contained HTML file that visually represents the screen (inline CSS/JS, meta charset and viewport, responsive, interactive elements visually working).
 3. Applies DESIGN.md typography, color, motion, and composition rules — OVERRIDING the source's visuals (redesign-ready port, not a pixel-perfect clone).
-4. POSTs the result to `POST http://localhost:5173/api/projects/<projectName>/frames` with fields `{ id, name, file, html, x, y, w, h }`. Use a JSON temp file + `curl --data-binary @<tempfile>` to avoid shell-escaping the HTML.
+4. POSTs the result to `POST http://localhost:5173/api/projects/<projectName>/frames` with fields `{ id, name, file, html, x, y, w, h }`. Use a JSON temp file + `curl -H 'Content-Type: application/json' --data-binary @<tempfile>` to avoid shell-escaping the HTML; the server refuses bodies sent without that header.
 5. Verifies the response was 201. Returns a one-line status: "OK <screen.id>" or "FAIL <screen.id>: <reason>".
 
 ## Step 6: Report

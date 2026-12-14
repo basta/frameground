@@ -53,8 +53,10 @@ function ensureChannel(projectId: string): Channel {
   const emitDesign = debounce(() => broadcast(projectId, 'design-changed', {}), DEBOUNCE_MS)
   const emitSuggestions = debounce(() => broadcast(projectId, 'suggestions-changed', {}), DEBOUNCE_MS)
   const emitSettings = debounce(() => broadcast(projectId, 'settings-changed', {}), DEBOUNCE_MS)
+  const emitComments = debounce(() => broadcast(projectId, 'comments-changed', {}), DEBOUNCE_MS)
 
   const suggestionsPrefix = path.join('.opendesign', 'suggestions') + path.sep
+  const commentsPrefix = path.join('.opendesign', 'comments') + path.sep
 
   const onChange = (p: string) => {
     const rel = path.relative(dir, p)
@@ -63,6 +65,7 @@ function ensureChannel(projectId: string): Channel {
     else if (rel === path.join('.opendesign', 'settings.json')) emitSettings()
     else if (rel === 'DESIGN.md' || rel === 'FEEL.md') emitDesign()
     else if (rel.startsWith(suggestionsPrefix) && rel.endsWith('.json')) emitSuggestions()
+    else if (rel.startsWith(commentsPrefix) && rel.endsWith('.json')) emitComments()
     else if (rel.endsWith('.html')) emitFile(path.basename(rel, '.html'))
   }
 
