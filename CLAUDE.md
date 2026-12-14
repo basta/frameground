@@ -46,6 +46,8 @@ Content identity lives in `frames.json`; volatile canvas state (position, size) 
 
 ## HTTP API (mounted at `/api`)
 
+Request bodies must be sent as `application/json`; any other body is refused with 415, so other websites can't post to the API from a browser.
+
 - `GET  /api/projects` / `POST /api/projects`
 - `GET  /api/projects/:id/manifest`
 - `GET  /api/projects/:id/layout`

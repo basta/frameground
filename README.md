@@ -124,7 +124,7 @@ The same skills are mirrored for other CLI coding agents so you can use whicheve
 
 ## Comments
 
-Leave feedback for the agent right on the canvas, like comments in Figma or Miro. Press **Shift+C** (or **Comment** in the toolbar) and click a spot on a frame, type what should change, and press Enter. The pin sticks to that spot on the frame: it moves and stays with the frame, and keeps its size at any zoom. Hover a pin to read its thread, click it to reply, resolve or delete it. **Esc** closes the thread, then leaves comment mode.
+Leave feedback for the agent right on the canvas, like comments in Figma or Miro. Press **P** (or **Comment** in the toolbar) and click a spot on a frame, type what should change, and press Enter. The pin sticks to that spot on the frame: it moves and stays with the frame, and keeps its size at any zoom. Hover a pin to read its thread, click it to reply, resolve or delete it. **Esc** closes the open thread; press it again to leave comment mode.
 
 Each thread is a JSON file in `.opendesign/comments/`, so agents can read and answer it. Besides the position inside the frame (`x`, `y` in the frame's CSS pixels), a thread records what was under the pin: a CSS `selector`, the `tag` and the start of its `text`. Run `/feedback` to have the agent work through the open threads; its replies appear on the canvas as it writes them. Threads of a deleted frame are kept, so undoing the deletion brings them back.
 

@@ -80,7 +80,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const [chatOpen, setChatOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const comments = useComments(projectId)
-  const { setCommentMode, show: showComment } = comments
+  const { setCommentMode, show: showComment, open: openComment } = comments
   const [searchOpen, setSearchOpen] = useState(false)
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map())
   const [helperLines, setHelperLines] = useState<{ horizontal?: number; vertical?: number }>({})
@@ -141,9 +141,11 @@ function CanvasInner({ projectId }: { projectId: string }) {
         return
       }
       if (e.key === 'Escape') {
-        setCommentMode(false)
-        showComment(null)
-      } else if (e.shiftKey && (e.key === 'c' || e.key === 'C')) {
+        // Like Figma: Esc closes the open comment first, then leaves comment mode.
+        // A hover preview doesn't count as open.
+        if (openComment && (openComment.kind === 'draft' || openComment.pinned)) showComment(null)
+        else setCommentMode(false)
+      } else if (e.key === 'p' || e.key === 'P') {
         e.preventDefault()
         setCommentMode(on => !on)
       } else if (e.key === 't' || e.key === 'T') {
@@ -159,7 +161,7 @@ function CanvasInner({ projectId }: { projectId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo, redo, setCommentMode, showComment])
+  }, [undo, redo, setCommentMode, showComment, openComment])
 
   const jumpToFrame = useCallback((frameId: string) => {
     fitView({ nodes: [{ id: frameId }], duration: fitDurationMs, maxZoom: 1.2 })
@@ -289,7 +291,8 @@ function CanvasInner({ projectId }: { projectId: string }) {
           </button>
           <button
             onClick={() => setCommentMode(on => !on)}
-            title="Comment mode: click a frame to leave a comment for the agent (Shift+C)"
+            title="Comment mode: click a frame to leave a comment for the agent (P)"
+            aria-keyshortcuts="P"
             aria-pressed={comments.commentMode}
             style={comments.commentMode ? { ...toolbarBtnStyle, background: '#2563eb', color: '#fff', borderColor: '#2563eb' } : toolbarBtnStyle}
           >

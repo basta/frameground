@@ -31,7 +31,28 @@ function error(res: ServerResponse, status: number, message: string): void {
   json(res, status, { error: message })
 }
 
+class HttpError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+/**
+ * Reads a JSON request body. A body must be sent as `application/json`:
+ * a browser can't send that type to another origin without a CORS
+ * preflight, which this server never answers, so other websites can't
+ * write through the API with a plain form or `fetch` post.
+ */
 async function readBody(req: IncomingMessage): Promise<unknown> {
+  const type = (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase()
+  const length = Number(req.headers['content-length'] ?? 0)
+  const hasBody = length > 0 || req.headers['transfer-encoding'] !== undefined
+  if (hasBody && type !== 'application/json') {
+    req.resume()
+    throw new HttpError(415, 'Send the request body as application/json')
+  }
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     req.on('data', c => chunks.push(c))
@@ -521,7 +542,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     try {
       await route.handler(req, res, match)
     } catch (e) {
-      error(res, 500, (e as Error).message)
+      error(res, e instanceof HttpError ? e.status : 500, (e as Error).message)
     }
     return true
   }

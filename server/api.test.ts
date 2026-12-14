@@ -633,6 +633,29 @@ describe('comments', () => {
     expect(await threads()).toHaveLength(1)
   })
 
+  test('refuses a body that is not sent as JSON, so other websites cannot post one', async () => {
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded']) {
+      const res = await fetch(`${baseUrl}/api/projects/demo/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': type },
+        body: JSON.stringify(pin),
+      })
+      expect(res.status).toBe(415)
+    }
+    const noType = await fetch(`${baseUrl}/api/projects/demo/comments`, {
+      method: 'POST',
+      body: new Blob([JSON.stringify(pin)]),
+    })
+    expect(noType.status).toBe(415)
+    expect(await threads()).toEqual([])
+    const withCharset = await fetch(`${baseUrl}/api/projects/demo/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(pin),
+    })
+    expect(withCharset.status).toBe(201)
+  })
+
   test('refuses unknown frames, missing text and bad coordinates', async () => {
     expect((await send('POST', '/api/projects/demo/comments', { ...pin, frameId: 'nope' })).status).toBe(400)
     expect((await send('POST', '/api/projects/demo/comments', { ...pin, text: '  ' })).status).toBe(400)

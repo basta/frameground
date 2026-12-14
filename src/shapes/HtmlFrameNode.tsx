@@ -219,7 +219,7 @@ function HtmlFrameNodeComponent({ id, data, selected }: NodeProps) {
           </div>
         )}
       </div>
-      <FrameComments frameId={id} iframeRef={iframeRef} />
+      <FrameComments frameId={id} iframeRef={iframeRef} live={live} />
     </>
   )
 }

@@ -3,6 +3,7 @@ import { ViewportPortal, useInternalNode, useStore, type ReactFlowState } from '
 import { CommentsContext } from './CommentsContext'
 import { FRAME_TITLE_HEIGHT } from '../shapes/HtmlFrameShape'
 import type { CommentMessage } from '../lib/api'
+import { useFrameScroll } from './frameScroll'
 
 const FONT = '-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif'
 const zoomSelector = (s: ReactFlowState) => s.transform[2]
@@ -20,6 +21,7 @@ export function CommentPopover() {
   const frameId = open?.kind === 'draft' ? open.frameId : thread?.frameId ?? ''
   const node = useInternalNode(frameId)
   const zoom = useStore(zoomSelector)
+  const scroll = useFrameScroll(frameId)
   if (!comments || !open || !node || (open.kind === 'thread' && !thread)) return null
 
   const at = open.kind === 'draft' ? open : thread!
@@ -41,8 +43,8 @@ export function CommentPopover() {
         onWheel={stop}
         style={{
           position: 'absolute',
-          left: nx + at.x,
-          top: ny + FRAME_TITLE_HEIGHT + at.y,
+          left: nx + at.x - scroll.x,
+          top: ny + FRAME_TITLE_HEIGHT + at.y - scroll.y,
           transform: `scale(${1 / zoom}) translate(36px, -28px)`,
           transformOrigin: '0 0',
           zIndex: 10000,

@@ -1,8 +1,9 @@
-import { useContext, type MouseEvent, type RefObject } from 'react'
+import { useCallback, useContext, type MouseEvent, type RefObject } from 'react'
 import { useStore, type ReactFlowState } from '@xyflow/react'
 import { CommentsContext } from './CommentsContext'
 import { FRAME_TITLE_HEIGHT } from '../shapes/HtmlFrameShape'
 import { describeTarget } from '../lib/cssPath'
+import { useFrameScroll, useTrackFrameScroll } from './frameScroll'
 
 const zoomSelector = (s: ReactFlowState) => s.transform[2]
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
@@ -11,14 +12,30 @@ const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
  * Comment pins on one frame, and in comment mode a layer that places a new
  * pin where you click. Pins are positioned inside the frame, so they move
  * and stay put with it; they are counter-scaled to keep a constant size on
- * screen at any zoom.
+ * screen at any zoom. Pin coordinates are in the frame's page, so a pin
+ * scrolls with the content it points at and hides while that spot is
+ * scrolled out of view.
  */
-export function FrameComments({ frameId, iframeRef }: { frameId: string; iframeRef: RefObject<HTMLIFrameElement | null> }) {
+export function FrameComments({ frameId, iframeRef, live }: {
+  frameId: string
+  iframeRef: RefObject<HTMLIFrameElement | null>
+  /** Whether the frame's iframe is mounted (not a placeholder). */
+  live: boolean
+}) {
   const comments = useContext(CommentsContext)
   const threads = comments?.byFrame.get(frameId)
   const commentMode = comments?.commentMode ?? false
   const zoom = useStore(zoomSelector)
-  if (!comments || (!threads && !commentMode)) return null
+  const contentWidth = useStore(useCallback((s: ReactFlowState) => s.nodeLookup.get(frameId)?.measured.width ?? 0, [frameId]))
+  const contentHeight = useStore(useCallback((s: ReactFlowState) => (s.nodeLookup.get(frameId)?.measured.height ?? FRAME_TITLE_HEIGHT) - FRAME_TITLE_HEIGHT, [frameId]))
+  const active = !!comments && (!!threads || commentMode)
+  useTrackFrameScroll(frameId, iframeRef, active && live)
+  const scroll = useFrameScroll(frameId)
+  if (!comments || !active) return null
+
+  // A pin whose spot is scrolled out of the frame's viewport is hidden.
+  const inView = (x: number, y: number) =>
+    contentWidth <= 0 || (x >= 0 && y >= 0 && x <= contentWidth && y <= contentHeight)
 
   const place = (e: MouseEvent<HTMLDivElement>) => {
     e.stopPropagation()
@@ -32,7 +49,7 @@ export function FrameComments({ frameId, iframeRef }: { frameId: string; iframeR
       // Frames are served from this origin, so their document is readable.
       target = describeTarget(iframeRef.current?.contentDocument?.elementFromPoint(x, y) ?? null)
     } catch { /* not readable: the pin keeps its coordinates only */ }
-    comments.startDraft(frameId, x, y, target)
+    comments.startDraft(frameId, x + scroll.x, y + scroll.y, target)
   }
 
   const draft = comments.open?.kind === 'draft' && comments.open.frameId === frameId ? comments.open : null
@@ -50,11 +67,11 @@ export function FrameComments({ frameId, iframeRef }: { frameId: string; iframeR
           style={{ position: 'absolute', inset: 0, cursor: 'crosshair', pointerEvents: 'auto' }}
         />
       )}
-      {threads?.map((thread, i) => (
+      {threads?.map((thread, i) => inView(thread.x - scroll.x, thread.y - scroll.y) && (
         <Pin
           key={thread.id}
-          x={thread.x}
-          y={thread.y}
+          x={thread.x - scroll.x}
+          y={thread.y - scroll.y}
           zoom={zoom}
           label={String(i + 1)}
           count={thread.messages.length}
@@ -64,7 +81,7 @@ export function FrameComments({ frameId, iframeRef }: { frameId: string; iframeR
           onClick={() => comments.show({ kind: 'thread', id: thread.id, pinned: true })}
         />
       ))}
-      {draft && <Pin x={draft.x} y={draft.y} zoom={zoom} label="+" count={0} active />}
+      {draft && <Pin x={draft.x - scroll.x} y={draft.y - scroll.y} zoom={zoom} label="+" count={0} active />}
     </div>
   )
 }
