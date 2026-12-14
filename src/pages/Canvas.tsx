@@ -5,6 +5,7 @@ import {
   ReactFlowProvider,
   useNodesState,
   useReactFlow,
+  useKeyPress,
   Background,
   Controls,
   type NodeChange,
@@ -26,8 +27,10 @@ import { HelperLines } from '../components/HelperLines'
 import { useComments } from '../comments/useComments'
 import { CommentsContext } from '../comments/CommentsContext'
 import { CommentPopover } from '../comments/CommentPopover'
+import { FrameSearch } from '../components/FrameSearch'
 import { dismissSuggestion } from '../lib/api'
 import { getHelperLines } from '../lib/helperLines'
+import { gateDragging } from '../lib/dragGate'
 import { useSettings } from '../hooks/useSettings'
 import type { LayoutChange } from '../../shared/canvasEdits.ts'
 
@@ -66,11 +69,19 @@ function CanvasInner({ projectId }: { projectId: string }) {
   const { suggestions } = useSuggestions(projectId)
   const { getNodes, getViewport, fitView } = useReactFlow()
 
+  // Click a frame to select it, then drag it. Pressing on an unselected frame
+  // pans the canvas; holding Space pans even over the selection.
+  const panKeyHeld = useKeyPress('Space')
+  useEffect(() => {
+    setNodes(nds => gateDragging(nds, panKeyHeld))
+  }, [nodes, panKeyHeld, setNodes])
+
   const [panelOpen, setPanelOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const comments = useComments(projectId)
   const { setCommentMode, show: showComment } = comments
+  const [searchOpen, setSearchOpen] = useState(false)
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map())
   const [helperLines, setHelperLines] = useState<{ horizontal?: number; vertical?: number }>({})
 
@@ -123,6 +134,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
           e.preventDefault()
           if (e.shiftKey) redo()
           else undo()
+        } else if (e.key.toLowerCase() === 'k' || e.code === 'KeyK') {
+          e.preventDefault()
+          setSearchOpen(o => !o)
         }
         return
       }
@@ -152,6 +166,18 @@ function CanvasInner({ projectId }: { projectId: string }) {
   }, [fitView, fitDurationMs])
 
   const frameIds = useMemo(() => nodes.map(n => n.id), [nodes])
+
+  const searchableFrames = useMemo(() => nodes.map(n => {
+    const data = n.data as { name?: string; file?: string }
+    return { id: n.id, name: data.name ?? n.id, file: data.file ?? '' }
+  }), [nodes])
+
+  // Jump to a frame from search: zoom to it and select it.
+  const pickFrame = useCallback((frameId: string) => {
+    setSearchOpen(false)
+    setNodes(nds => nds.map(n => (n.selected ?? false) === (n.id === frameId) ? n : { ...n, selected: n.id === frameId }))
+    fitView({ nodes: [{ id: frameId }], duration: fitDurationMs, maxZoom: 1.2 })
+  }, [setNodes, fitView, fitDurationMs])
 
   const wrappedOnNodesChange = useCallback((changes: NodeChange[]) => {
     let nextLines: { horizontal?: number; vertical?: number } | null = null
@@ -255,6 +281,13 @@ function CanvasInner({ projectId }: { projectId: string }) {
             </button>
           </div>
           <button
+            onClick={() => setSearchOpen(true)}
+            title="Find a frame (⌘K / Ctrl+K)"
+            style={toolbarBtnStyle}
+          >
+            Search
+          </button>
+          <button
             onClick={() => setCommentMode(on => !on)}
             title="Comment mode: click a frame to leave a comment for the agent (Shift+C)"
             aria-pressed={comments.commentMode}
@@ -297,8 +330,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
           onBeforeDelete={handleBeforeDelete}
           nodeTypes={nodeTypes}
           nodesConnectable={false}
+          nodesDraggable={false}
           fitView
-          minZoom={0.1}
+          minZoom={0.02}
           maxZoom={4}
           onNodeDoubleClick={(_, node) => {
             setNodes(nds => nds.map(n =>
@@ -317,6 +351,9 @@ function CanvasInner({ projectId }: { projectId: string }) {
           <HelperLines horizontal={helperLines.horizontal} vertical={helperLines.vertical} />
           <CommentPopover />
         </ReactFlow>
+        {searchOpen && (
+          <FrameSearch frames={searchableFrames} onPick={pickFrame} onClose={() => setSearchOpen(false)} />
+        )}
       </div>
       {panelOpen && (
         <TokensPanel
