@@ -8,7 +8,9 @@ An alternative to closed-source, cloud-hosted tools like Claude Design and Googl
 
 Built on React, [`@xyflow/react`](https://reactflow.dev), and Vite.
 
-https://github.com/user-attachments/assets/c8775e97-ca1c-497f-ae55-d7cc3dbb3d30
+<p align="center">
+  <a href="docs/demo.mp4"><img src="docs/demo-poster.jpg" alt="Frameground demo: an agent designs a surf-forecast app's screens on the canvas (1 minute, with sound)" /></a>
+</p>
 
 ## Why
 

@@ -209,13 +209,26 @@ h1.head strong {
   background: var(--colors-accent);
   animation: pulse 1.6s ease-in-out infinite;
 }
-.vh-meta {
+.vh-sound {
   font-family: var(--typography-mono-font-family), monospace;
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--colors-accent);
+  color: var(--colors-muted);
+  background: transparent;
+  border: 1px solid var(--colors-rule);
+  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
 }
+.vh-sound:hover,
+.vh-sound:focus-visible { color: var(--colors-ink); border-color: var(--colors-ink); }
+.vh-sound[aria-pressed="true"] { color: var(--colors-accent); border-color: var(--colors-accent); }
+.vh-sound .vh-waves { display: none; }
+.vh-sound[aria-pressed="true"] .vh-waves { display: inline; }
+.vh-sound[aria-pressed="true"] .vh-x { display: none; }
 .hero-video {
   display: block;
   width: 100%;
@@ -596,10 +609,13 @@ h1.head strong {
     <div class="video-hero reveal r5" aria-label="Frameground app demo">
       <div class="video-frame">
         <div class="vh-chrome">
-          <span class="vh-id"><span class="vh-dot"></span>my-app &middot; canvas</span>
-          <span class="vh-meta">live</span>
+          <span class="vh-id"><span class="vh-dot"></span>tidepool &middot; canvas</span>
+          <button type="button" class="vh-sound" id="hero-sound" aria-pressed="false">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path class="vh-waves" d="M11 5.5c1 .7 1.5 1.5 1.5 2.5s-.5 1.8-1.5 2.5M12.5 3.5c1.6 1.1 2.5 2.7 2.5 4.5s-.9 3.4-2.5 4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path class="vh-x" d="M11 6l4 4M15 6l-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            <span class="vh-sound-label">Sound off</span>
+          </button>
         </div>
-        <video class="hero-video"
+        <video class="hero-video" id="hero-video"
                poster="media/hero-poster.jpg"
                autoplay muted loop playsinline preload="auto">
           <source src="media/hero.mp4" type="video/mp4">
@@ -793,6 +809,18 @@ h1.head strong {
 
 <script>
 (function(){
+  /* ── Hero video sound toggle ── */
+  var video = document.getElementById('hero-video');
+  var sound = document.getElementById('hero-sound');
+  if (video && sound) {
+    sound.addEventListener('click', function() {
+      video.muted = !video.muted;
+      if (!video.muted && video.paused) video.play();
+      sound.setAttribute('aria-pressed', String(!video.muted));
+      sound.querySelector('.vh-sound-label').textContent = video.muted ? 'Sound off' : 'Sound on';
+    });
+  }
+
   /* ── FAQ accordion ── */
   document.querySelectorAll('.faq-q').forEach(function(btn) {
     btn.addEventListener('click', function() {
