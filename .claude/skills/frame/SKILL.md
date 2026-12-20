@@ -2,7 +2,7 @@
 name: frame
 description: Create or update an HTML frame on the Frameground canvas. Use when the user asks to create a screen, page, component, or frame for their app.
 argument-hint: "[project] [description of what the frame should show] [--no-suggest]"
-allowed-tools: Read Write Edit Bash(curl *) Bash(ls *) Bash(node ./node_modules/@google/design.md/*) Bash(date *) Skill Glob
+allowed-tools: Read Write Edit Bash(curl *) Bash(ls *) Bash(date *) Skill Glob
 ---
 
 # Create or update a Frameground Frame
@@ -25,7 +25,7 @@ You edit these files directly with Read/Write/Edit. The Frameground dev server w
 Ask the dev server where projects live:
 
 ```bash
-curl -s http://localhost:5173/api/workspace
+curl -s http://localhost:4747/api/workspace
 ```
 
 Response:
@@ -46,7 +46,7 @@ Also extract these flags out of `$ARGUMENTS` before treating the remainder as th
 
 Use the `path` field from the response — don't guess paths.
 
-**If curl fails** (server not running): check `$OPENDESIGN_PROJECTS_ROOT`, or ask the user for the project directory path.
+**If curl fails** (server not running): ask the user to start Frameground (`npx frameground` in their projects folder, or `npm run dev` in a clone of the repository), or for the project directory path.
 
 ## Step 2: Read project docs
 
@@ -194,15 +194,13 @@ Leave genuinely undefined groups as empty maps and `TODO:` bodies — don't inve
 
 ## Step 9: Lint DESIGN.md (advisory)
 
-After updating DESIGN.md, run the `@google/design.md` linter against it:
+After updating DESIGN.md, have the Frameground server run the `@google/design.md` linter against it:
 
 ```bash
-node ./node_modules/@google/design.md/dist/index.js lint <project-path>/DESIGN.md --format json
+curl -s http://localhost:4747/api/projects/<projectId>/design/lint
 ```
 
-(Invoke via `node` directly rather than `npx` — the CLI's bin name `design.md` collides with the `.md` file extension on Windows and can misfire.)
-
-Parse the JSON output. Surface `error`-severity findings verbatim so the user can fix them (broken token refs, etc.). Warnings and info are noise — mention only if the user asked for a strict review. **Never roll back a frame because lint complained** — lint is advisory.
+The response is `{ findings, summary }`. Surface `error`-severity findings verbatim so the user can fix them (broken token refs, etc.). Warnings and info are noise — mention only if the user asked for a strict review. **Never roll back a frame because lint complained** — lint is advisory.
 
 FEEL.md is not linted; it's freeform prose.
 
@@ -232,14 +230,14 @@ The HTTP API exists for **one thing** this skill can't do via files: creating a 
 ### Discover workspace
 
 ```bash
-curl -s http://localhost:5173/api/workspace
+curl -s http://localhost:4747/api/workspace
 # → { "root": "/abs/path", "projects": [{ "id", "path" }] }
 ```
 
 ### Create project
 
 ```bash
-curl -s -X POST http://localhost:5173/api/projects \
+curl -s -X POST http://localhost:4747/api/projects \
   -H 'Content-Type: application/json' \
   -d '{"name":"<project-id>"}'
 # 201 → { "id": "<project-id>" }

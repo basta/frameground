@@ -6,8 +6,9 @@ The intended workflow: the user describes a frame, Claude writes it to disk (or 
 
 ## Commands
 
-- `npm run dev` — start dev server (default: http://localhost:5173)
-- `npm run build` — type-check and build for production
+- `npm run dev` — start dev server (http://localhost:4747; fixed, because the skills call the API there)
+- `npm run build` — type-check and build the app (`dist/`) and the `frameground` command (`dist-server/`)
+- `npm start` — run the built `frameground` command, as users get it from `npx frameground`
 - `npm run lint` — run ESLint
 - `npx tsc -b` — type-check only
 - `PROJECTS_ROOT=/path/to/root npm run dev` — point projects root at a custom location (default `./projects`)
@@ -35,7 +36,7 @@ PROJECTS_ROOT/
 ```
 Content identity lives in `frames.json`; volatile canvas state (position, size) lives in the sidecar. Keeps manifest git-friendly. `PROJECT.md`, `DESIGN.md`, and `FEEL.md` are seeded with TODO placeholders on project creation and maintained by the `frame` skill. `DESIGN.md` follows Google's [`design.md`](https://github.com/google-labs-code/design.md) spec — YAML front-matter tokens (colors, typography, rounded, spacing, components) plus canonical prose sections. `FEEL.md` holds the non-token creative dimensions the spec doesn't cover. `design-reference.html` fetches structured design data from `/api/projects/:id/design` and auto-refreshes via SSE when either file changes.
 
-**Server**: a Vite plugin (`server/plugin.ts`) serves the HTTP API and streams filesystem events via chokidar. Modules:
+**Server**: in development a Vite plugin (`server/plugin.ts`) serves the HTTP API and streams filesystem events via chokidar. Published to npm, the `frameground` command (`server/cli.ts`, compiled with `tsconfig.server.json`) serves the built app and the same API from `server/standalone.ts`, with the current folder as `PROJECTS_ROOT`; `frameground init` copies `.claude/skills` and `.gemini/commands` (and the skills as `.opencode/commands`) into a folder. The skills reach the API at `http://localhost:4747` (`server/port.ts`), so keep the port and the skills in step. Modules:
 - `server/projects.ts` — list/create/resolve projects under `PROJECTS_ROOT`
 - `server/manifest.ts` — atomic read/write of `frames.json`
 - `server/layout.ts` — atomic read/write of `.opendesign/layout.json`
@@ -52,6 +53,7 @@ Request bodies must be sent as `application/json`; any other body is refused wit
 - `GET  /api/projects/:id/manifest`
 - `GET  /api/projects/:id/layout`
 - `GET  /api/projects/:id/design` (parsed DESIGN.md tokens + sections, plus FEEL.md)
+- `GET  /api/projects/:id/design/lint` (runs the `@google/design.md` linter on DESIGN.md)
 - `POST /api/projects/:id/frames` (creates frame: writes HTML + manifest entry + layout seed)
 - `PATCH /api/projects/:id/frames/:frameId` (rename, change file)
 - `DELETE /api/projects/:id/frames/:frameId[?deleteFile=true]`
@@ -63,7 +65,7 @@ Frame HTML is served at `/frames/:projectId/:file` for iframe `src` loading.
 
 ## Skill: `/frame`
 
-The `/frame` skill (defined in `.claude/skills/frame/SKILL.md` and `skills/frame.md`) handles creating frames. It prefers to edit the .html/.json/.md files directly, can use API as fallback.; falls back to direct file edits otherwise. Frame HTML files must be fully self-contained (inline CSS/JS, no external deps unless requested). It reads `PROJECT.md`, `DESIGN.md`, and `FEEL.md` before creating a frame, updates them after, and runs an advisory lint (`@google/design.md lint`) against DESIGN.md.
+The `/frame` skill (defined in `.claude/skills/frame/SKILL.md` and `skills/frame.md`) handles creating frames. It prefers to edit the .html/.json/.md files directly, can use API as fallback.; falls back to direct file edits otherwise. Frame HTML files must be fully self-contained (inline CSS/JS, no external deps unless requested). It reads `PROJECT.md`, `DESIGN.md`, and `FEEL.md` before creating a frame, updates them after, and runs an advisory lint against DESIGN.md through `GET /api/projects/:id/design/lint`.
 
 ## Skill: `/frontend-design`
 

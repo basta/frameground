@@ -160,6 +160,21 @@ const routes: { method: string; pattern: RegExp; handler: Handler }[] = [
   },
   {
     method: 'GET',
+    pattern: /^\/api\/projects\/([^/]+)\/design\/lint$/,
+    handler: async (_req, res, m) => {
+      const [, id] = m
+      if (!projectExists(id)) return error(res, 404, 'Project not found')
+      const file = path.join(projectDir(id), 'DESIGN.md')
+      if (!fs.existsSync(file)) return error(res, 404, 'DESIGN.md not found')
+      // Runs the @google/design.md linter in the server, so agents need no
+      // copy of it where they work. Loaded on first use: it is only advisory.
+      const { lint } = await import('@google/design.md/linter')
+      const report = lint(fs.readFileSync(file, 'utf-8'))
+      json(res, 200, { findings: report.findings, summary: report.summary })
+    },
+  },
+  {
+    method: 'GET',
     pattern: /^\/api\/projects\/([^/]+)\/tokens\.css$/,
     handler: (_req, res, m) => {
       const [, id] = m

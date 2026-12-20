@@ -25,3 +25,6 @@ dist-ssr
 
 /projects
 
+
+# Compiled server for the npm package
+/dist-server

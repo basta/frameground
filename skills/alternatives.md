@@ -29,7 +29,7 @@ If `projectId` is missing or ambiguous, ask the user before doing anything else.
 ## Step 2: Verify server
 
 ```bash
-curl -s http://localhost:5173/api/workspace
+curl -s http://localhost:4747/api/workspace
 ```
 
 If this fails, the dev server isn't running. Stop and tell the user to `npm run dev`. Note the project's `path` from the response — don't guess paths.
@@ -145,7 +145,7 @@ Register the frame atomically with the server:
     "x": <x>, "y": <y>, "w": <w>, "h": <h>
   }
   EOF
-  curl -s -X POST http://localhost:5173/api/projects/<projectId>/frames \
+  curl -s -X POST http://localhost:4747/api/projects/<projectId>/frames \
     -H 'Content-Type: application/json' \
     --data-binary @/tmp/<alt-id>.json
   rm /tmp/<alt-id>.json
@@ -158,7 +158,7 @@ Verify the response was 201. Return a single line: "OK <alt-id>" or
 
 Collect subagent results. Tell the user:
 
-- Project URL: `http://localhost:5173/p/<projectId>` (canvas auto-refreshes via SSE; no manual reload needed).
+- Project URL: `http://localhost:4747/p/<projectId>` (canvas auto-refreshes via SSE; no manual reload needed).
 - N alternatives created, by id and assigned hint.
 - Any failures with their reasons.
 - One-line reminder: nothing was committed to DESIGN.md / FEEL.md. If the user picks a winner in `--wild` or empty-DESIGN mode and wants that aesthetic to become the project's law, they should follow up with `/frame` or ask you to commit the winner's tokens.

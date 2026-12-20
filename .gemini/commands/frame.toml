@@ -23,7 +23,7 @@ User arguments: {{args}}
 Ask the dev server where projects live:
 
 ```bash
-curl -s http://localhost:5173/api/workspace
+curl -s http://localhost:4747/api/workspace
 ```
 
 Response:
@@ -40,7 +40,7 @@ Parse the arguments — the first token should be the project name. If it's miss
 
 Use the `path` field from the response — don't guess paths.
 
-**If curl fails** (server not running): check `$OPENDESIGN_PROJECTS_ROOT`, or ask the user for the project directory path.
+**If curl fails** (server not running): ask the user to start Frameground (`npx frameground` in their projects folder, or `npm run dev` in a clone of the repository), or for the project directory path.
 
 ## Step 2: Read project docs
 
@@ -146,14 +146,14 @@ The HTTP API exists for **one thing** this skill can't do via files: creating a 
 ### Discover workspace
 
 ```bash
-curl -s http://localhost:5173/api/workspace
+curl -s http://localhost:4747/api/workspace
 # → { "root": "/abs/path", "projects": [{ "id", "path" }] }
 ```
 
 ### Create project
 
 ```bash
-curl -s -X POST http://localhost:5173/api/projects \
+curl -s -X POST http://localhost:4747/api/projects \
   -H 'Content-Type: application/json' \
   -d '{"name":"<project-id>"}'
 # 201 → { "id": "<project-id>" }

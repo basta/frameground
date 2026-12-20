@@ -164,6 +164,35 @@ describe('manifest + layout GET', () => {
   })
 })
 
+describe('GET /api/projects/:id/design/lint', () => {
+  beforeEach(createDemo)
+
+  test('returns the linter findings and summary for DESIGN.md', async () => {
+    fs.writeFileSync(path.join(tmp, 'demo', 'DESIGN.md'), `---
+name: Demo
+colors:
+  primary: "#112233"
+components:
+  button:
+    backgroundColor: "{colors.missing}"
+---
+
+# Demo
+`)
+    const res = await fetch(`${baseUrl}/api/projects/demo/design/lint`)
+    expect(res.status).toBe(200)
+    const body = await getJson(res)
+    expect(Object.keys(body).sort()).toEqual(['findings', 'summary'])
+    expect(body.summary.errors).toBeGreaterThan(0)
+    expect(JSON.stringify(body.findings)).toContain('colors.missing')
+  })
+
+  test('404 for an unknown project', async () => {
+    const res = await fetch(`${baseUrl}/api/projects/nope/design/lint`)
+    expect(res.status).toBe(404)
+  })
+})
+
 describe('POST /api/projects/:id/frames', () => {
   beforeEach(createDemo)
 

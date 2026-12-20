@@ -139,7 +139,10 @@ export function listProjects(): string[] {
   const root = ensureRoot()
   return fs
     .readdirSync(root, { withFileTypes: true })
-    .filter(e => e.isDirectory() && validProjectId(e.name))
+    // A project is a folder with a frames.json. Checking for it keeps other
+    // folders out of the list when the root is a folder with other content
+    // (`npx frameground` serves the current folder by default).
+    .filter(e => e.isDirectory() && validProjectId(e.name) && fs.existsSync(path.join(root, e.name, 'frames.json')))
     .map(e => e.name)
     .sort()
 }

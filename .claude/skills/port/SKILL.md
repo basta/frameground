@@ -25,7 +25,7 @@ If either `sourcePath` or `projectName` cannot be resolved unambiguously, ask th
 ## Step 2: Verify server & create project
 
 ```bash
-curl -s http://localhost:5173/api/workspace
+curl -s http://localhost:4747/api/workspace
 ```
 
 If this fails, the dev server isn't running. Stop and tell the user to `npm run dev`.
@@ -33,7 +33,7 @@ If this fails, the dev server isn't running. Stop and tell the user to `npm run 
 Create the project:
 
 ```bash
-curl -s -X POST http://localhost:5173/api/projects \
+curl -s -X POST http://localhost:4747/api/projects \
   -H 'Content-Type: application/json' \
   -d '{"name":"<projectName>"}'
 ```
@@ -284,7 +284,7 @@ Your job:
    (this is a redesign-ready port, not a pixel-perfect clone).
 4. POST the result to the Frameground API to register the frame atomically:
 
-   curl -s -X POST http://localhost:5173/api/projects/<projectName>/frames \
+   curl -s -X POST http://localhost:4747/api/projects/<projectName>/frames \
      -H 'Content-Type: application/json' \
      --data-binary @- <<'EOF'
    {
@@ -311,7 +311,7 @@ Do NOT return the HTML — it's already on the server.
 
 Collect the subagent results. Tell the user:
 
-- Project URL: `http://localhost:5173/p/<projectName>`
+- Project URL: `http://localhost:4747/p/<projectName>`
 - N screens ported successfully (list names)
 - Any failures with their reasons
 

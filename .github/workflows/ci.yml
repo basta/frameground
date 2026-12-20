@@ -23,3 +23,16 @@ jobs:
       - run: npm run test
 
       - run: npm run build
+
+      - name: Smoke-test the frameground command
+        run: |
+          designs="$RUNNER_TEMP/designs"
+          mkdir -p "$designs"
+          node dist-server/server/cli.js init "$designs"
+          test -f "$designs/.claude/skills/frame/SKILL.md"
+          node dist-server/server/cli.js "$designs" &
+          sleep 3
+          curl -sf http://localhost:4747/api/projects
+          curl -sf -H 'Content-Type: application/json' -d '{"name":"demo"}' http://localhost:4747/api/projects
+          curl -sf http://localhost:4747/api/projects/demo/design/lint
+          curl -sf http://localhost:4747/p/demo | grep -q '<div id="root">'

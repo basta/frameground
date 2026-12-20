@@ -26,38 +26,50 @@
   "engines": {
     "node": ">=20.19.0"
   },
+  "bin": {
+    "frameground": "dist-server/server/cli.js"
+  },
+  "files": [
+    "dist",
+    "dist-server",
+    ".claude/skills",
+    ".gemini/commands"
+  ],
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:server",
+    "build:server": "node -e \"fs.rmSync('dist-server',{recursive:true,force:true})\" && tsc -p tsconfig.server.json && node -e \"fs.cpSync('server/templates','dist-server/server/templates',{recursive:true})\"",
+    "start": "node dist-server/server/cli.js",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "prepack": "npm run build"
   },
   "dependencies": {
-    "@agentclientprotocol/claude-agent-acp": "^0.31.1",
     "@agentclientprotocol/sdk": "^0.20.0",
-    "@xyflow/react": "^12.10.2",
+    "@google/design.md": "^0.1.1",
     "chokidar": "^5.0.0",
+    "yaml": "^2.8.3"
+  },
+  "devDependencies": {
+    "@agentclientprotocol/claude-agent-acp": "^0.31.1",
+    "@eslint/js": "^9.39.4",
+    "@types/node": "^24.12.2",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "@xyflow/react": "^12.10.2",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "globals": "^17.4.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.14.1",
     "remark-gfm": "^4.0.1",
-    "yaml": "^2.8.3"
-  },
-  "devDependencies": {
-    "@eslint/js": "^9.39.4",
-    "@google/design.md": "^0.1.1",
-    "@types/node": "^24.12.2",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.1",
-    "eslint": "^9.39.4",
-    "eslint-plugin-react-hooks": "^7.0.1",
-    "eslint-plugin-react-refresh": "^0.5.2",
-    "globals": "^17.4.0",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.0",
     "vite": "^8.0.4",
