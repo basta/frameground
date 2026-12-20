@@ -1,4 +1,22 @@
+import path from 'path'
+import { createRequire } from 'module'
 import type { AgentProvider } from './settings.ts'
+
+// The Claude Code ACP bridge ships as a dependency of Frameground. Run it from
+// our own install rather than `npx claude-agent-acp`: the agent is spawned in
+// the project folder, where npx would not find our node_modules once
+// Frameground is installed from npm.
+function claudeAcpCommand(): { cmd: string; args: string[] } {
+  try {
+    const require = createRequire(import.meta.url)
+    const pkg = require.resolve('@agentclientprotocol/claude-agent-acp/package.json')
+    return { cmd: process.execPath, args: [path.join(path.dirname(pkg), 'dist', 'index.js')] }
+  } catch {
+    return { cmd: 'npx', args: ['claude-agent-acp'] }
+  }
+}
+
+const CLAUDE_ACP = claudeAcpCommand()
 
 export interface AgentAdapter {
   cmd: string
@@ -18,11 +36,11 @@ export interface AgentAdapter {
 
 export const AGENT_ADAPTERS: Record<AgentProvider, AgentAdapter> = {
   'claude-code': {
-    cmd: 'npx',
-    baseArgs: ['claude-agent-acp'],
+    cmd: CLAUDE_ACP.cmd,
+    baseArgs: CLAUDE_ACP.args,
     label: 'Claude Code',
     buildArgs() {
-      return ['claude-agent-acp']
+      return [...CLAUDE_ACP.args]
     },
     buildEnv(model) {
       const env: Record<string, string> = {}

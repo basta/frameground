@@ -25,7 +25,7 @@ If `projectId` or `tweak` is missing/invalid, ask the user before doing anything
 ## Step 2: Verify server + locate project
 
 ```bash
-curl -s http://localhost:5173/api/workspace
+curl -s http://localhost:4747/api/workspace
 ```
 
 If this fails, the dev server isn't running — stop and tell the user to `npm run dev`. Use the `path` field from the response for the project's absolute directory; don't reconstruct it.

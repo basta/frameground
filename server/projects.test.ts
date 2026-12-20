@@ -143,6 +143,13 @@ describe('projectExists / listProjects', () => {
     fs.mkdirSync(path.join(tmp, '.hidden'))
     expect(listProjects()).toEqual(['apple', 'mango', 'zebra'])
   })
+
+  test('listProjects skips folders without a frames.json', () => {
+    createProject('demo')
+    fs.mkdirSync(path.join(tmp, 'src'))
+    fs.mkdirSync(path.join(tmp, 'node_modules'))
+    expect(listProjects()).toEqual(['demo'])
+  })
 })
 
 describe('projectDir', () => {

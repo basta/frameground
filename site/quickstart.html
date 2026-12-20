@@ -495,8 +495,8 @@ h1.title {
 
   <header class="hero reveal r2">
     <p class="eyebrow">Quickstart</p>
-    <h1 class="title">From <code style="font-family: var(--typography-mono-font-family), monospace; font-weight: 500; color: var(--colors-accent);">git clone</code> to canvas in 30 seconds.</h1>
-    <p class="lede">Frameground is a local web app. Clone it, install dependencies, run the dev server. <strong>That's the whole setup.</strong> No accounts, no API keys, no cloud.</p>
+    <h1 class="title">From <code style="font-family: var(--typography-mono-font-family), monospace; font-weight: 500; color: var(--colors-accent);">npx</code> to canvas in 30 seconds.</h1>
+    <p class="lede">Frameground is a local web app. One command adds the agent skills to a folder, another starts the canvas. <strong>That's the whole setup.</strong> No accounts, no API keys, no cloud.</p>
   </header>
 
   <!-- ── Simple start ── -->
@@ -507,13 +507,11 @@ h1.title {
       <div class="step">
         <div class="step-num">01</div>
         <div class="step-body">
-          <h3>Clone, install, run.</h3>
-          <p>You need <code>git</code> and Node 20+. Everything else is local.</p>
-<pre class="code-block"><span class="c-prompt">$ </span><span class="c-cmd">git clone https://github.com/basta/frameground.git</span>
-<span class="c-prompt">$ </span><span class="c-cmd">cd frameground</span>
-<span class="c-prompt">$ </span><span class="c-cmd">npm install</span>
-<span class="c-prompt">$ </span><span class="c-cmd">npm run dev</span></pre>
-          <p class="note">Open <code>http://localhost:5173</code> in your browser.</p>
+          <h3>Init, then run.</h3>
+          <p>You need Node 20.19+. Everything else is local. In the folder where you want to keep your designs:</p>
+<pre class="code-block"><span class="c-prompt">$ </span><span class="c-cmd">npx frameground init</span>
+<span class="c-prompt">$ </span><span class="c-cmd">npx frameground</span></pre>
+          <p class="note">Open <code>http://localhost:4747</code> in your browser. <code>init</code> adds the agent skills to the folder; run it again after upgrading.</p>
         </div>
       </div>
 
@@ -521,7 +519,7 @@ h1.title {
         <div class="step-num">02</div>
         <div class="step-body">
           <h3>Create a project.</h3>
-          <p>The home screen is a project picker. Click <strong>New project</strong>, give it a name, and you'll land on an empty canvas. A project is just a directory on disk under <code>./projects/</code> &mdash; you can <code>ls</code> it, <code>git init</code> it, edit files in it.</p>
+          <p>The home screen is a project picker. Click <strong>New project</strong>, give it a name, and you'll land on an empty canvas. A project is just a subfolder of your designs folder &mdash; you can <code>ls</code> it, <code>git init</code> it, edit files in it.</p>
         </div>
       </div>
 
@@ -529,7 +527,7 @@ h1.title {
         <div class="step-num">03</div>
         <div class="step-body">
           <h3>Describe a frame to your agent.</h3>
-          <p>Open Claude Code (or Cursor, Windsurf, aider, opencode, Gemini CLI &mdash; anything that can write a file) inside the project directory and run:</p>
+          <p>Open Claude Code (or Cursor, Windsurf, aider, opencode, Gemini CLI &mdash; anything that can write a file) in your designs folder and run:</p>
 <pre class="code-block"><span class="c-prompt">&gt; </span><span class="c-cmd">/frame my-app a dashboard with revenue charts</span></pre>
           <p>The syntax is <code>/frame [project] [description]</code>. The agent takes a moment to think through the design, then writes an HTML file to disk &mdash; the canvas picks it up the instant the file lands. Drag it, resize it, rename it from the canvas, or open the HTML file in your editor. Changes go both ways.</p>
           <p class="note">The skill ships preconfigured for Claude Code, opencode, Codex, and Gemini CLI &mdash; pick whichever matches your agent.</p>
@@ -610,7 +608,7 @@ h1.title {
         <div class="feature-tag">Custom root</div>
         <div class="feature-body">
           <h4>Projects live wherever you want.</h4>
-          <p>By default projects go in <code>./projects/</code> (gitignored). Point that elsewhere with <code>PROJECTS_ROOT=/your/path npm run dev</code> &mdash; useful for keeping designs in their own repo, separate from Frameground itself.</p>
+          <p>Projects go in the folder you run <code>npx frameground</code> in, or the one you name: <code>npx frameground ./designs</code>. Keep them in their own repo, or next to your app's code &mdash; folders that aren't projects are ignored.</p>
         </div>
       </div>
 

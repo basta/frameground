@@ -22,6 +22,29 @@ Existing design tools store your work in a proprietary format. Frameground store
 
 ## Quickstart
 
+In the folder where you want to keep your designs (an empty folder, or a `designs/` folder in your app's repository):
+
+```bash
+npx frameground init
+npx frameground
+```
+
+`init` adds the `/frame`, `/port` and other agent commands to the folder (see [Skills for AI agents](#skills-for-ai-agents)); run it again after upgrading to update them. Then open <http://localhost:4747>, create a project, and describe a frame to your agent.
+
+Each project is a subfolder. Folders without a `frames.json` are ignored, so other files can live alongside.
+
+**Options:**
+
+```bash
+npx frameground path/to/designs   # serve another folder (or set PROJECTS_ROOT)
+npx frameground --open            # also open the canvas in your browser
+npx frameground --port 4800       # the agent commands expect 4747; tell your agent if you change it
+```
+
+Requires Node.js 20.19 or later. To keep it installed: `npm install -g frameground`.
+
+### Running from source
+
 ```bash
 git clone https://github.com/basta/frameground.git
 cd frameground
@@ -29,16 +52,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. Create a project, then describe a frame to your agent.
-
-
-**Custom projects root:**
-
-```bash
-PROJECTS_ROOT=/path/to/your/projects npm run dev
-```
-
-Defaults to `./projects/` (gitignored).
+The dev server runs on <http://localhost:4747> too and keeps projects in `./projects/` (gitignored), or in `PROJECTS_ROOT`. The agent commands are already in the repository, so start your agent in it.
 
 ## Examples
 
@@ -74,11 +88,11 @@ Defaults to `./projects/` (gitignored).
 
 **Frames** are single HTML files with inline CSS/JS — no build step, no external deps (unless you want them). The canvas renders them via iframes.
 
-**Two-way sync**: the dev server watches the filesystem with `chokidar` and streams change events over SSE. Edits in the canvas hit the HTTP API and are echoed back as events. Edits on disk (from your editor, or from an agent writing files directly) show up on the canvas as soon as the file is written.
+**Two-way sync**: the server watches the filesystem with `chokidar` and streams change events over SSE. Edits in the canvas hit the HTTP API and are echoed back as events. Edits on disk (from your editor, or from an agent writing files directly) show up on the canvas as soon as the file is written.
 
 ## HTTP API
 
-Mounted at `/api` on the dev server.
+Mounted at `/api` on the Frameground server.
 
 | Method | Path | Purpose |
 |--------|------|---------|
@@ -87,6 +101,7 @@ Mounted at `/api` on the dev server.
 | `GET` | `/api/projects/:id/manifest` | Read `frames.json` |
 | `GET` | `/api/projects/:id/layout` | Read `.opendesign/layout.json` |
 | `GET` | `/api/projects/:id/design` | Parsed DESIGN.md tokens + sections, plus FEEL.md |
+| `GET` | `/api/projects/:id/design/lint` | Run the `@google/design.md` linter on DESIGN.md (`findings`, `summary`) |
 | `GET` | `/api/projects/:id/tokens.css` | CSS variables generated from design tokens |
 | `PATCH` | `/api/projects/:id/design/tokens` | Deep-merge token patches into DESIGN.md |
 | `GET` | `/api/projects/:id/suggestions` | List design suggestions |
@@ -104,7 +119,7 @@ Frame HTML is served at `/frames/:projectId/:file` for iframe loading.
 
 ## Skills for AI agents
 
-Six [Claude Code](https://claude.ai/code) skills live in `.claude/skills/` (mirrored in `skills/`):
+Six [Claude Code](https://claude.ai/code) skills live in `.claude/skills/` (mirrored in `skills/`). `npx frameground init` copies them, and the versions for the agents below, into your designs folder:
 
 - **`/frame`** — create or update a single frame. Reads `PROJECT.md`/`DESIGN.md`/`FEEL.md`, picks a non-overlapping position, writes the HTML, and updates the manifest.
 - **`/frontend-design`** — design advisor. Commits a project to a bold aesthetic direction (typography, color, motion, composition). Invoked by `/frame` for fresh projects; can also be used standalone.
@@ -139,7 +154,8 @@ The canvas includes a live design token editor on the right edge. It displays th
 | Command | Purpose |
 |---------|---------|
 | `npm run dev` | Start the dev server (canvas + API + file watcher) |
-| `npm run build` | Type-check and build for production |
+| `npm run build` | Type-check and build the app and the `frameground` command into `dist/` and `dist-server/` |
+| `npm start` | Run the built `frameground` command (same as `npx frameground`) |
 | `npm run lint` | Run ESLint |
 | `npm run test` | Run the server test suite (Vitest) |
 
@@ -147,7 +163,8 @@ The canvas includes a live design token editor on the right edge. It displays th
 
 ```
 src/              React app (canvas, pages, hooks, node types)
-server/           Vite plugin: HTTP API + chokidar watcher + SSE
+server/           HTTP API + chokidar watcher + SSE; served by a Vite plugin in
+                  development and by the `frameground` command (server/cli.ts)
 .claude/skills/   Claude Code skills (frame, frontend-design, port, alternatives, suggest, feedback)
 skills/           Mirror of the above (for discoverability)
 site/             Landing page (deployed to GitHub Pages)
