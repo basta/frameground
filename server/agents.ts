@@ -1,18 +1,26 @@
 import path from 'path'
 import { createRequire } from 'module'
+import { packageJson } from './packageRoot.ts'
 import type { AgentProvider } from './settings.ts'
 
-// The Claude Code ACP bridge ships as a dependency of Frameground. Run it from
-// our own install rather than `npx claude-agent-acp`: the agent is spawned in
-// the project folder, where npx would not find our node_modules once
-// Frameground is installed from npm.
-function claudeAcpCommand(): { cmd: string; args: string[] } {
+const CLAUDE_ACP_PACKAGE = '@agentclientprotocol/claude-agent-acp'
+
+// The Claude Code ACP bridge bundles the whole Claude Code binary (~250 MB),
+// so the published package does not depend on it: npx fetches it the first
+// time someone chats with Claude, into npm's cache. A clone of the repository
+// has it as a dev dependency and runs that copy, offline. Either way it is run
+// from Frameground's side: the agent is spawned in the project folder, where
+// a bare `npx claude-agent-acp` would not find it.
+function claudeAcpCommand(): { cmd: string; args: string[]; onDemand: boolean } {
   try {
     const require = createRequire(import.meta.url)
-    const pkg = require.resolve('@agentclientprotocol/claude-agent-acp/package.json')
-    return { cmd: process.execPath, args: [path.join(path.dirname(pkg), 'dist', 'index.js')] }
+    const pkg = require.resolve(`${CLAUDE_ACP_PACKAGE}/package.json`)
+    return { cmd: process.execPath, args: [path.join(path.dirname(pkg), 'dist', 'index.js')], onDemand: false }
   } catch {
-    return { cmd: 'npx', args: ['claude-agent-acp'] }
+    const range = packageJson().devDependencies?.[CLAUDE_ACP_PACKAGE]
+    const spec = range ? `${CLAUDE_ACP_PACKAGE}@${range}` : CLAUDE_ACP_PACKAGE
+    // --loglevel=error keeps npm's notices off stdout, which carries the protocol.
+    return { cmd: 'npx', args: ['--yes', '--loglevel=error', spec], onDemand: true }
   }
 }
 
@@ -23,6 +31,8 @@ export interface AgentAdapter {
   baseArgs: string[]
   label: string
   installHint?: string
+  // Set when the first start downloads the agent, so it can take minutes.
+  downloadsOnFirstUse?: boolean
   // Build the args used to spawn the adapter for a given model. Some adapters
   // accept a CLI flag (gemini), others want the model via environment
   // (claude-agent-acp via ANTHROPIC_MODEL), and some don't expose either at
@@ -39,6 +49,7 @@ export const AGENT_ADAPTERS: Record<AgentProvider, AgentAdapter> = {
     cmd: CLAUDE_ACP.cmd,
     baseArgs: CLAUDE_ACP.args,
     label: 'Claude Code',
+    downloadsOnFirstUse: CLAUDE_ACP.onDemand,
     buildArgs() {
       return [...CLAUDE_ACP.args]
     },

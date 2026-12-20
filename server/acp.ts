@@ -226,6 +226,9 @@ async function spawnSession(projectId: string, channel: Channel): Promise<AcpSes
   const args = adapter.buildArgs(model)
   const env = { ...process.env, ...adapter.buildEnv(model) }
   dbg(projectId, `spawning agent`, { provider, model, cmd: adapter.cmd, args, cwd })
+  if (adapter.downloadsOnFirstUse) {
+    console.log(`Starting ${adapter.label}. The first time, npm downloads its agent bridge (about 250 MB), which can take a few minutes.`)
+  }
   const child = spawn(adapter.cmd, args, {
     cwd,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -439,6 +442,8 @@ export function restartAllSessions(reason: string): void {
 }
 
 const TEST_TIMEOUT_MS = 16000
+// An agent that downloads itself on first use needs time for the download.
+const TEST_FIRST_USE_TIMEOUT_MS = 5 * 60 * 1000
 const TEST_STDERR_CAP = 16 * 1024
 
 export type AgentTestResult =
@@ -504,7 +509,8 @@ export async function testAgent(): Promise<AgentTestResult> {
 
   let timer: ReturnType<typeof setTimeout> | null = null
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`Timed out after ${TEST_TIMEOUT_MS}ms`)), TEST_TIMEOUT_MS)
+    const ms = adapter.downloadsOnFirstUse ? TEST_FIRST_USE_TIMEOUT_MS : TEST_TIMEOUT_MS
+    timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)
   })
 
   try {

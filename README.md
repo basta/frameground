@@ -41,7 +41,7 @@ npx frameground --open            # also open the canvas in your browser
 npx frameground --port 4800       # the agent commands expect 4747; tell your agent if you change it
 ```
 
-Requires Node.js 20.19 or later. To keep it installed: `npm install -g frameground`.
+Requires Node.js 20.19 or later. To keep it installed: `npm install -g frameground`. The in-app chat downloads its Claude Code bridge (about 250 MB) through npx the first time you chat with Claude; other agents use their own CLI.
 
 ### Running from source
 

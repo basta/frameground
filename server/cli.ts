@@ -2,8 +2,8 @@
 import fs from 'fs'
 import path from 'path'
 import { spawn } from 'child_process'
-import { fileURLToPath } from 'url'
 import { DEFAULT_PORT } from './port.ts'
+import { packageJson, packageRoot } from './packageRoot.ts'
 
 const HELP = `Usage:
   frameground [folder] [options]   Open the canvas for the projects in a folder
@@ -18,18 +18,6 @@ Options:
   -v, --version    Print the version
   -h, --help       Print this help
 `
-
-/** The folder holding package.json, from both server/ and the built dist-server/server/. */
-function packageRoot(): string {
-  let dir = path.dirname(fileURLToPath(import.meta.url))
-  for (;;) {
-    const pkg = path.join(dir, 'package.json')
-    if (fs.existsSync(pkg) && JSON.parse(fs.readFileSync(pkg, 'utf-8')).name === 'frameground') return dir
-    const parent = path.dirname(dir)
-    if (parent === dir) throw new Error('Cannot find the frameground package folder')
-    dir = parent
-  }
-}
 
 function fail(message: string): never {
   console.error(`frameground: ${message}`)
@@ -159,7 +147,7 @@ async function main(): Promise<void> {
       process.stdout.write(HELP)
       return
     case 'version':
-      console.log(JSON.parse(fs.readFileSync(path.join(pkgRoot, 'package.json'), 'utf-8')).version)
+      console.log(packageJson().version)
       return
     case 'init':
       init(pkgRoot, target)
