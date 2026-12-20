@@ -1,3 +1,4 @@
+import fs from 'fs'
 import path from 'path'
 import { createRequire } from 'module'
 import { packageJson } from './packageRoot.ts'
@@ -20,8 +21,28 @@ function claudeAcpCommand(): { cmd: string; args: string[]; onDemand: boolean } 
     const range = packageJson().devDependencies?.[CLAUDE_ACP_PACKAGE]
     const spec = range ? `${CLAUDE_ACP_PACKAGE}@${range}` : CLAUDE_ACP_PACKAGE
     // --loglevel=error keeps npm's notices off stdout, which carries the protocol.
-    return { cmd: 'npx', args: ['--yes', '--loglevel=error', spec], onDemand: true }
+    const npxArgs = ['--yes', '--loglevel=error', spec]
+    const npxCli = findNpxCli()
+    return npxCli
+      ? { cmd: process.execPath, args: [npxCli, ...npxArgs], onDemand: true }
+      : { cmd: 'npx', args: npxArgs, onDemand: true }
   }
+}
+
+// npm's npx script, run with this Node rather than through the `npx` command:
+// on Windows that command is npx.cmd, which Node only starts through a shell,
+// and cmd.exe would eat the ^ in a version range like ^0.31.1.
+function findNpxCli(): string | null {
+  const candidates: string[] = []
+  // Set by npm when Frameground was started by npx or an npm script.
+  const npmExec = process.env.npm_execpath
+  if (npmExec) candidates.push(path.join(path.dirname(npmExec), 'npx-cli.js'))
+  const nodeDir = path.dirname(process.execPath)
+  candidates.push(
+    path.join(nodeDir, 'node_modules', 'npm', 'bin', 'npx-cli.js'), // Windows installs
+    path.join(nodeDir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npx-cli.js'), // Unix installs
+  )
+  return candidates.find(p => fs.existsSync(p)) ?? null
 }
 
 const CLAUDE_ACP = claudeAcpCommand()

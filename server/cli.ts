@@ -95,7 +95,8 @@ function init(pkgRoot: string, target: string): void {
 
 function openBrowser(url: string): void {
   const [cmd, args] = process.platform === 'darwin' ? ['open', [url]]
-    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]]
+    // start's first quoted argument is a window title; Node quotes '' as "".
+    : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
     : ['xdg-open', [url]]
   const child = spawn(cmd, args, { stdio: 'ignore', detached: true })
   child.on('error', () => console.log(`Could not open a browser. Open ${url} yourself.`))
