@@ -23,6 +23,14 @@
 .hero-copy { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px 56px; align-items: end; padding-block: clamp(36px, 5vw, 76px) clamp(32px, 4vw, 56px); }
 .hero-copy .actions { margin-top: 26px; }
 
+/* ── Video ── */
+.player { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px rgb(34 21 47 / .14), 0 40px 80px -30px rgb(45 26 64 / .5); }
+.player video { display: block; width: 100%; height: auto; }
+.controls { display: flex; gap: 8px; align-items: center; padding: 10px 12px 10px 22px; border-top: 1px solid var(--line); font-size: 15px; }
+.controls span { margin-right: auto; color: var(--soft); }
+.controls button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #f1ecf8; font-weight: 600; white-space: nowrap; }
+.controls button:hover { background: var(--lilac); }
+
 /* ── The app window. Everything on the board is sized in em. ── */
 .app {
   display: grid; grid-template-columns: minmax(0, 1fr) 256px;
@@ -38,9 +46,8 @@
 .tools span { background: #fff; border: 1px solid #d6d1db; border-radius: 7px; padding: 6px 11px; font-weight: 500; }
 
 .frame { position: absolute; background: #fff; border-radius: .5em; overflow: hidden; box-shadow: 0 0 0 1px rgb(34 21 47 / .12), 0 .5em 1.6em -.5em rgb(34 21 47 / .28); }
-.sheet .frame { touch-action: pan-y; cursor: grab; user-select: none; animation: land .6s cubic-bezier(.2, .9, .25, 1) backwards; animation-delay: calc(var(--i) * .16s + .15s); }
+.sheet .frame { touch-action: pan-y; cursor: grab; user-select: none; }
 .sheet .frame.held { cursor: grabbing; box-shadow: 0 0 0 2px #3654ff, 0 1.6em 3em -.8em rgb(34 21 47 / .45); }
-@keyframes land { from { opacity: 0; scale: .93; } }
 .bar { display: flex; gap: .7em; align-items: center; height: 2.1em; padding: 0 .8em; background: #f4f2f6; font-size: .74em; font-weight: 600; white-space: nowrap; }
 .bar i { font: 400 .92em var(--mono); color: #7a7084; }
 
@@ -155,14 +162,9 @@
 .diff div { white-space: pre; padding: 0 clamp(20px, 3vw, 40px); min-width: max-content; }
 .diff .m { background: #6b2a4b; color: #ffd9e4; } .diff .p { background: #24584d; color: #d5f7e8; }
 
-/* ── Video ── */
+/* ── Tokens ── */
 .film { background: var(--marigold); padding-block: clamp(64px, 8vw, 128px); }
-.player { position: relative; margin-top: clamp(32px, 4vw, 56px); border-radius: 20px; overflow: hidden; background: #fff; aspect-ratio: 16 / 9; }
-.player video { width: 100%; height: 100%; display: block; }
-.play { position: absolute; inset: 0; width: 100%; border: 0; background: none; display: grid; place-items: center; }
-.play span { background: var(--ink); color: #fff; font-weight: 600; font-size: clamp(17px, 1.6vw, 22px); padding: 1em 1.6em; border-radius: 16px; display: flex; gap: .7em; align-items: center; }
-.play:hover span { background: #46305d; }
-.play[hidden] { display: none; }
+.film .app { margin-top: clamp(36px, 5vw, 64px); }
 
 /* ── Open source + questions ── */
 .own { padding-block: clamp(72px, 9vw, 144px); }
@@ -195,6 +197,9 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
   .three > li { scroll-snap-align: start; }
 }
 @media (max-width: 720px) {
+  .controls { padding-left: 12px; }
+  .controls span { display: none; }
+  .controls button { flex: 1; }
   .sheet { font-size: 8.6px; height: 58em; margin-top: 0; }
   .sheet .f-land { left: 1.6em !important; top: 7em !important; }
   .sheet .f-find { left: 1.6em !important; top: 39.6em !important; }
@@ -251,7 +256,7 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
     <div class="hero-copy">
       <h1>Your coding agent can design now.</h1>
       <div>
-        <p class="lede">Describe a screen and your agent draws it on a canvas you can rearrange, comment on and restyle. Every frame is real HTML, saved in your own folder.</p>
+        <p class="lede">Describe a screen and your agent draws it on a canvas you can rearrange, comment on and restyle. Every frame is real HTML, saved in your own folder. Free and open source.</p>
         <div class="actions">
           <a class="btn" href="quickstart.html">Get started</a>
           <button class="command" type="button" data-copy="npx frameground init">npx frameground init <span aria-live="polite">Copy</span></button>
@@ -259,51 +264,13 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
       </div>
     </div>
 
-    <div class="app">
-      <div class="board">
-        <div class="crumb">Projects / <b>nightjar</b></div>
-        <div class="tools" aria-hidden="true"><span>Search</span><span>Comment</span><span>Chat</span><span>Tokens</span></div>
-        <div class="sheet nj" id="sheet" role="group" aria-label="Sample Frameground canvas with five frames for a sleeper train app">
-          <div class="frame f-land" style="--i:0;left:2.2em;top:4.6em;width:40em">
-            <div class="bar">Landing page <i>landing.html</i></div>
-            <div class="land"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
-              <div class="nnav"><span class="d">Nightjar</span><span>Routes</span><span>Cabins</span><span>My trips</span></div>
-              <div class="d big">Sleep there. Wake up there.</div>
-              <div class="find"><span><small>From</small><b>Prague</b></span><span><small>To</small><b>Zürich</b></span><span><small>Night of</small><b>Fri 15 Jan</b></span><span class="pill">Find a bed</span></div>
-            </div>
-          </div>
-          <div class="frame f-find" style="--i:1;left:44.6em;top:4.6em;width:14em">
-            <div class="bar">Tonight <i>tonight.html</i></div>
-            <div class="phone"><div class="d">Leaving tonight</div>
-              <div class="row on" style="margin-top:1.2em"><span class="d">18:27</span><span><b>Zürich</b><small>Direct</small></span><em>€69</em></div>
-              <div class="row"><span class="d">20:04</span><span><b>Kraków</b><small>Direct</small></span><em>€39</em></div>
-              <div class="row"><span class="d">21:50</span><span><b>Košice</b><small>Direct</small></span><em>€34</em></div>
-              <div class="row"><span class="d">22:15</span><span><b>Berlin</b><small>1 change</small></span><em>€45</em></div>
-              <div class="row"><span class="d">23:02</span><span><b>Split</b><small>1 change</small></span><em>€82</em></div>
-            </div>
-          </div>
-          <div class="frame f-tick" style="--i:2;left:60.4em;top:7.4em;width:13.2em">
-            <div class="bar">Ticket <i>ticket.html</i></div>
-            <div class="tk"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
-              <div class="stub"><div class="d">Prague to Zürich</div><div class="two"><span><small>Departs</small><b>18:27</b></span><span><small>Arrives</small><b>09:05</b></span><span><small>Coach</small><b>21</b></span><span><small>Berth</small><b>14</b></span></div><div class="code"></div></div>
-            </div>
-          </div>
-          <div class="frame f-berth" style="--i:3;left:2.2em;top:36em;width:20em">
-            <div class="bar">Berth picker <i>berths.html</i></div>
-            <div class="berths"><div class="d">Pick your berth</div><div class="car"><i>11</i><i class="x">12</i><i>13</i><i class="me">14</i><i class="x">15</i><i>16</i><i class="x">21</i><i>22</i><i>23</i><i class="x">24</i><i>25</i><i>26</i></div></div>
-          </div>
-          <div class="frame f-sw" style="--i:4;left:24em;top:36em;width:18.2em">
-            <div class="bar">Design reference <i>design-reference.html</i></div>
-            <div class="sw"><div class="d">Aa</div><div><i style="background:var(--night)"></i><i style="background:var(--hill)"></i><i style="background:var(--glow)"></i><i style="background:var(--lamp)"></i><i style="background:var(--paper)"></i></div></div>
-          </div>
-        </div>
+    <div class="player">
+      <video id="video" poster="media/hero-poster.jpg" width="1920" height="1080" muted loop playsinline preload="metadata" src="media/hero.mp4" aria-label="Demo: an agent designs a surf forecast app on the Frameground canvas"></video>
+      <div class="controls">
+        <span>An agent designs a surf forecast app</span>
+        <button type="button" id="play">Play</button>
+        <button type="button" id="sound">Turn sound on</button>
       </div>
-      <aside class="panel" aria-label="Design tokens">
-        <h2>Tokens</h2>
-        <p>Pick a palette. Every frame follows.</p>
-        <div class="pals" id="pals"></div>
-        <ul class="vals" id="vals"></ul>
-      </aside>
     </div>
   </div>
 </section>
@@ -375,10 +342,55 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
 
 <section class="film">
   <div class="wrap">
-    <h2>Watch an app come together in 56 seconds.</h2>
-    <div class="player">
-      <video id="video" poster="media/hero-poster.jpg" preload="none" playsinline src="media/hero.mp4"></video>
-      <button class="play" type="button" id="play"><span><svg width="18" height="20" viewBox="0 0 18 20" fill="currentColor" aria-hidden="true"><path d="M1 0v20l17-10z"/></svg>Play with sound</span></button>
+    <div class="head">
+      <h2>Change the palette once. Every frame follows.</h2>
+      <p class="lede">Colors and type live in one file that all your frames share. Try a palette on this sample project.</p>
+    </div>
+    <div class="app">
+      <div class="board">
+        <div class="crumb">Projects / <b>nightjar</b></div>
+        <div class="tools" aria-hidden="true"><span>Search</span><span>Comment</span><span>Chat</span><span>Tokens</span></div>
+        <div class="sheet nj" id="sheet" role="group" aria-label="Sample Frameground canvas with five frames for a sleeper train app">
+          <div class="frame f-land" style="left:2.2em;top:4.6em;width:40em">
+            <div class="bar">Landing page <i>landing.html</i></div>
+            <div class="land"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
+              <div class="nnav"><span class="d">Nightjar</span><span>Routes</span><span>Cabins</span><span>My trips</span></div>
+              <div class="d big">Sleep there. Wake up there.</div>
+              <div class="find"><span><small>From</small><b>Prague</b></span><span><small>To</small><b>Zürich</b></span><span><small>Night of</small><b>Fri 15 Jan</b></span><span class="pill">Find a bed</span></div>
+            </div>
+          </div>
+          <div class="frame f-find" style="left:44.6em;top:4.6em;width:14em">
+            <div class="bar">Tonight <i>tonight.html</i></div>
+            <div class="phone"><div class="d">Leaving tonight</div>
+              <div class="row on" style="margin-top:1.2em"><span class="d">18:27</span><span><b>Zürich</b><small>Direct</small></span><em>€69</em></div>
+              <div class="row"><span class="d">20:04</span><span><b>Kraków</b><small>Direct</small></span><em>€39</em></div>
+              <div class="row"><span class="d">21:50</span><span><b>Košice</b><small>Direct</small></span><em>€34</em></div>
+              <div class="row"><span class="d">22:15</span><span><b>Berlin</b><small>1 change</small></span><em>€45</em></div>
+              <div class="row"><span class="d">23:02</span><span><b>Split</b><small>1 change</small></span><em>€82</em></div>
+            </div>
+          </div>
+          <div class="frame f-tick" style="left:60.4em;top:7.4em;width:13.2em">
+            <div class="bar">Ticket <i>ticket.html</i></div>
+            <div class="tk"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
+              <div class="stub"><div class="d">Prague to Zürich</div><div class="two"><span><small>Departs</small><b>18:27</b></span><span><small>Arrives</small><b>09:05</b></span><span><small>Coach</small><b>21</b></span><span><small>Berth</small><b>14</b></span></div><div class="code"></div></div>
+            </div>
+          </div>
+          <div class="frame f-berth" style="left:2.2em;top:36em;width:20em">
+            <div class="bar">Berth picker <i>berths.html</i></div>
+            <div class="berths"><div class="d">Pick your berth</div><div class="car"><i>11</i><i class="x">12</i><i>13</i><i class="me">14</i><i class="x">15</i><i>16</i><i class="x">21</i><i>22</i><i>23</i><i class="x">24</i><i>25</i><i>26</i></div></div>
+          </div>
+          <div class="frame f-sw" style="left:24em;top:36em;width:18.2em">
+            <div class="bar">Design reference <i>design-reference.html</i></div>
+            <div class="sw"><div class="d">Aa</div><div><i style="background:var(--night)"></i><i style="background:var(--hill)"></i><i style="background:var(--glow)"></i><i style="background:var(--lamp)"></i><i style="background:var(--paper)"></i></div></div>
+          </div>
+        </div>
+      </div>
+      <aside class="panel" aria-label="Design tokens">
+        <h2>Tokens</h2>
+        <p>Pick a palette. Every frame follows.</p>
+        <div class="pals" id="pals"></div>
+        <ul class="vals" id="vals"></ul>
+      </aside>
     </div>
   </div>
 </section>
@@ -484,13 +496,19 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
     $('fix').textContent = done ? 'Undo' : 'Run /feedback';
   };
 
-  $('play').onclick = () => {
-    const v = $('video');
-    $('play').hidden = true;
-    v.controls = true;
-    v.play().catch(() => {});
-    v.focus();
+  /* Demo video: plays silently on its own unless the visitor prefers less motion. */
+  const video = $('video');
+  const label = () => {
+    $('play').textContent = video.paused ? 'Play' : 'Pause';
+    $('sound').textContent = video.muted ? 'Turn sound on' : 'Turn sound off';
   };
+  for (const e of ['play', 'pause', 'volumechange']) video.addEventListener(e, label);
+  $('play').onclick = () => { if (video.paused) video.play().catch(() => {}); else video.pause(); };
+  $('sound').onclick = () => {
+    video.muted = !video.muted;
+    if (!video.muted) { video.currentTime = 0; video.play().catch(() => {}); }
+  };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(() => {});
 }
 </script>
 </body>
