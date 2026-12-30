@@ -3,836 +3,518 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Frameground — The open source AI design tool.</title>
-<meta name="description" content="Frameground is an open-source, filesystem-native design tool that works with any coding agent. An alternative to Claude Design and Google Stitch." />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>Frameground: the design canvas for coding agents</title>
+<meta name="description" content="Describe a screen and your coding agent designs it on an open canvas, as real HTML in your own folder. Free and open source." />
+<meta property="og:title" content="Your coding agent can design now." />
+<meta property="og:description" content="The open source design canvas for Claude Code, Codex, Gemini CLI and any agent that can write a file." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://basta.github.io/frameground/" />
+<meta property="og:image" content="https://basta.github.io/frameground/media/og.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="theme-color" content="#ffb21a" />
+<link rel="icon" type="image/svg+xml" href="media/favicon.svg" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Host+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
 <style>
-:root {
-  --colors-paper: #f3f2ed;
-  --colors-paper-deep: #e7e5dc;
-  --colors-ink: #1c1720;
-  --colors-ink-soft: #3e3843;
-  --colors-muted: #908a95;
-  --colors-rule: #d9d6d1;
-  --colors-rule-soft: #e3e0da;
-  --colors-accent: #F59E0B;
-  --colors-accent-soft: rgba(245, 158, 11, 0.08);
-  --colors-accent-glow: rgba(245, 158, 11, 0.15);
-  --colors-accent-fade: rgba(245, 158, 11, 0.4);
-  --colors-dot: rgba(28, 23, 32, 0.08);
-
-  --typography-display-font-family: "Space Grotesk";
-  --typography-body-font-family: "Space Grotesk";
-  --typography-mono-font-family: "JetBrains Mono";
-  --typography-prompt-font-family: "JetBrains Mono";
-
-  --dot-dense: rgba(17, 17, 17, 0.12);
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body {
-  height: 100%;
-  background: var(--colors-paper);
-  color: var(--colors-ink);
-  font-family: var(--typography-body-font-family), ui-sans-serif, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-}
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background-image: radial-gradient(var(--colors-dot) 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-position: -1px -1px;
-}
-.stage {
-  position: relative;
-  z-index: 1;
-  min-height: 100vh;
-  padding: 0 64px;
-  display: flex;
-  flex-direction: column;
-}
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 24px 0 20px;
-  border-bottom: 1px solid var(--colors-rule-soft);
-}
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  font-family: "Geist Mono", ui-monospace, monospace;
-  font-weight: 500;
-  font-size: 16px;
-  letter-spacing: -0.035em;
-  color: var(--colors-ink);
-  text-transform: lowercase;
-  text-decoration: none;
-}
-.wordmark .mark {
-  width: 22px;
-  height: auto;
-  flex-shrink: 0;
-  color: var(--colors-ink);
-}
-.wordmark .ground { color: var(--colors-accent); }
-.nav-links {
-  display: flex;
-  gap: 28px;
-  align-items: center;
-}
-.navlink {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--colors-ink-soft);
-  text-decoration: none;
-  padding-bottom: 3px;
-  border-bottom: 1px solid transparent;
-  transition: border-color 220ms ease, color 220ms ease;
-}
-.navlink:hover { color: var(--colors-ink); border-bottom-color: var(--colors-ink); }
-
 /* ── Hero ── */
-.hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 48px 0 40px;
-}
+.hero { background: linear-gradient(var(--marigold) calc(100% - 190px), var(--white) 0); }
+.hero-copy { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px 56px; align-items: end; padding-block: clamp(36px, 5vw, 76px) clamp(32px, 4vw, 56px); }
+.hero-copy .actions { margin-top: 26px; }
 
-.eyebrow {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--colors-muted);
-  margin-bottom: 24px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.eyebrow::before,
-.eyebrow::after {
-  content: "";
-  width: 32px;
-  height: 1px;
-  background: var(--colors-rule);
-  display: block;
-}
+/* ── Video ── */
+.player { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px rgb(34 21 47 / .14), 0 40px 80px -30px rgb(45 26 64 / .5); }
+.player video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--lilac); }
+.controls { display: flex; gap: 8px; align-items: center; padding: 10px 12px 10px 22px; border-top: 1px solid var(--line); font-size: 15px; }
+.controls span { margin-right: auto; color: var(--soft); }
+.controls button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #f1ecf8; font-weight: 600; white-space: nowrap; }
+.controls button:hover { background: var(--lilac); }
 
-.prompt-monument {
-  text-align: center;
-  margin-bottom: 22px;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
+/* ── The app window. Everything on the board is sized in em. ── */
+.app {
+  display: grid; grid-template-columns: minmax(0, 1fr) 256px;
+  background: #fdfdfd; border-radius: 20px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(34 21 47 / .14), 0 40px 80px -30px rgb(45 26 64 / .5);
 }
-.prompt-monument .slash {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-weight: 500;
-  color: var(--colors-accent);
-  font-size: clamp(28px, 3.4vw, 38px);
-  margin-right: 14px;
-  display: inline-block;
-}
-.prompt-monument .prompt-text {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-weight: 400;
-  color: var(--colors-ink);
-  font-size: clamp(26px, 3.2vw, 36px);
-  letter-spacing: -0.01em;
-}
+.board { position: relative; container-type: inline-size; overflow: hidden; background: #fdfdfd radial-gradient(#dcd8e0 1px, transparent 1.2px) 0 0 / 20px 20px; }
+.sheet { position: relative; font-size: calc(100cqw / 75); height: 52em; margin-top: max(0px, 60px - 4.6em); }
+.crumb, .tools { position: absolute; z-index: 40; top: 14px; font-size: 13px; }
+.crumb { left: 16px; background: #fff; padding: 7px 12px; border-radius: 8px; box-shadow: 0 1px 4px rgb(34 21 47 / .16); color: var(--soft); }
+.crumb b { color: var(--ink); }
+.tools { right: 16px; display: flex; gap: 7px; }
+.tools span { background: #fff; border: 1px solid #d6d1db; border-radius: 7px; padding: 6px 11px; font-weight: 500; }
 
-.headline-block {
-  text-align: center;
-  max-width: 620px;
-  margin-bottom: 28px;
-}
-h1.head {
-  font-family: var(--typography-body-font-family), sans-serif;
-  font-weight: 300;
-  font-size: clamp(16px, 1.4vw, 18px);
-  line-height: 1.5;
-  letter-spacing: -0.01em;
-  color: var(--colors-ink-soft);
-}
-h1.head strong {
-  font-weight: 600;
-  color: var(--colors-ink);
-}
+.frame { position: absolute; background: #fff; border-radius: .5em; overflow: hidden; box-shadow: 0 0 0 1px rgb(34 21 47 / .12), 0 .5em 1.6em -.5em rgb(34 21 47 / .28); }
+.sheet .frame { touch-action: pan-y; cursor: grab; user-select: none; }
+.sheet .frame.held { cursor: grabbing; box-shadow: 0 0 0 2px #3654ff, 0 1.6em 3em -.8em rgb(34 21 47 / .45); }
+.bar { display: flex; gap: .7em; align-items: center; height: 2.1em; padding: 0 .8em; background: #f4f2f6; font-size: .74em; font-weight: 600; white-space: nowrap; }
+.bar i { font: 400 .92em var(--mono); color: #7a7084; }
 
-/* ── Video hero ── */
-.video-hero {
-  width: 100%;
-  max-width: 1120px;
-  margin-bottom: 24px;
-}
-.video-frame {
-  position: relative;
-  border: 1px solid var(--colors-ink);
-  background: var(--colors-paper);
-  overflow: hidden;
-  box-shadow: 6px 6px 0 var(--colors-accent-glow);
-}
-.vh-chrome {
-  height: 30px;
-  border-bottom: 1px solid var(--colors-rule);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 14px;
-  background: var(--colors-paper);
-}
-.vh-id {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--colors-muted);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.vh-dot {
-  width: 6px; height: 6px;
-  border-radius: 50%;
-  background: var(--colors-accent);
-  animation: pulse 1.6s ease-in-out infinite;
-}
-.vh-sound {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--colors-muted);
-  background: transparent;
-  border: 1px solid var(--colors-rule);
-  padding: 4px 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-.vh-sound:hover,
-.vh-sound:focus-visible { color: var(--colors-ink); border-color: var(--colors-ink); }
-.vh-sound[aria-pressed="true"] { color: var(--colors-accent); border-color: var(--colors-accent); }
-.vh-sound .vh-waves { display: none; }
-.vh-sound[aria-pressed="true"] .vh-waves { display: inline; }
-.vh-sound[aria-pressed="true"] .vh-x { display: none; }
-.hero-video {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: var(--colors-paper-deep);
-}
-@keyframes pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.5; }
-}
+.panel { border-left: 1px solid var(--line); padding: 18px; background: #fff; font-size: 14px; display: flex; flex-direction: column; }
+.panel h2 { font-size: 16px; letter-spacing: -.01em; line-height: 1.3; }
+.panel > p { color: var(--soft); line-height: 1.4; margin: 4px 0 16px; }
+.pals { display: grid; gap: 8px; }
+.pal { text-align: left; border: 0; box-shadow: inset 0 0 0 1px var(--line); background: #fff; border-radius: 11px; padding: 12px; font-weight: 600; display: grid; gap: 8px; }
+.pal:hover { box-shadow: inset 0 0 0 1px #a99bb8; }
+.pal[aria-pressed=true] { box-shadow: inset 0 0 0 2px #3654ff; }
+.pal span { display: flex; gap: 4px; }
+.pal i { width: 26px; height: 22px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
+.vals { margin-top: 18px; display: grid; gap: 9px; }
+.vals li { display: grid; grid-template-columns: 1fr 20px 74px; gap: 9px; align-items: center; color: var(--soft); }
+.vals i { height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.vals code { font-size: 13px; color: var(--ink); }
 
-/* ── CTAs ── */
-.ctas {
-  display: flex;
-  gap: 22px;
-  align-items: center;
+/* ── Nightjar, the sample project ── */
+.nj {
+  --night: #1d2660; --hill: #5a66b8; --glow: #ff8d6b; --lamp: #ffd98f; --paper: #f3f2fc; --text: #1d2660;
+  font-family: Figtree, sans-serif; color: var(--text); line-height: 1.3;
 }
-.btn {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  border: 1.5px solid var(--colors-ink);
-  background: var(--colors-paper);
-  color: var(--colors-ink);
-  padding: 12px 20px;
-  cursor: pointer;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-  transition: transform 220ms cubic-bezier(0.2,0.8,0.2,1), background-color 220ms ease, color 220ms ease;
-  box-shadow: 4px 4px 0 var(--colors-ink);
-}
-.btn-primary {
-  background: var(--colors-ink);
-  color: var(--colors-paper);
-}
-.btn-primary:hover {
-  background: var(--colors-accent);
-  border-color: var(--colors-accent);
-  box-shadow: 4px 4px 0 var(--colors-ink);
-}
-.btn .arrow {
-  font-family: var(--typography-body-font-family), sans-serif;
-  font-size: 14px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.docs-link {
-  font-family: var(--typography-body-font-family), sans-serif;
-  font-size: 14px;
-  color: var(--colors-ink-soft);
-  text-decoration: none;
-  border-bottom: 1px solid transparent;
-  padding-bottom: 1px;
-  transition: border-color 220ms ease, color 220ms ease;
-}
-.docs-link:hover { color: var(--colors-ink); border-bottom-color: var(--colors-ink); }
+.nj, .nj * { transition: background-color .35s, color .35s, fill .35s; }
+.nj[data-pal=pine] { --night: #0c3b3b; --hill: #3f907c; --glow: #f2c23e; --lamp: #fff0b8; --paper: #edf6f1; --text: #0c3b3b; }
+.nj[data-pal=berry] { --night: #4b0f3c; --hill: #b63f7d; --glow: #ff8fae; --lamp: #ffe2c4; --paper: #fff1f5; --text: #4b0f3c; }
+.nj b, .nj strong { font-weight: 700; }
+.nj .d { font-family: Caprasimo, serif; font-weight: 400; line-height: 1; letter-spacing: -.015em; }
+.scene { display: block; width: 100%; height: 100%; }
+.land { position: relative; overflow: hidden; height: 27.6em; background: var(--night); color: #fff; }
+.land .scene { position: absolute; inset: 3.6em 0 auto; height: 24em; }
+.land > div { position: relative; }
+.nnav { display: flex; gap: 1.6em; padding: 1.4em 2em; font-size: .8em; align-items: center; }
+.nnav .d { font-size: 1.6em; margin-right: auto; }
+.land .d.big { font-size: 3.5em; padding: .28em .57em 0; max-width: 9em; }
+.pill { background: var(--glow); color: var(--night); border-radius: 9em; font-weight: 700; padding: .65em 1.3em; display: inline-block; white-space: nowrap; }
+.find { position: absolute !important; left: 2em; right: 2em; bottom: 1.6em; background: #fff; color: var(--text); border-radius: 1em; display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 1em; align-items: center; padding: .8em .8em .8em 1.3em; font-size: .85em; }
+.find small, .tk small, .row small { display: block; font-size: .82em; opacity: .72; font-weight: 500; }
+.phone { background: var(--paper); height: 27em; padding: 1.4em 1.1em; position: relative; }
+.phone .d { font-size: 1.8em; }
+.row { display: grid; grid-template-columns: auto 1fr auto; gap: .8em; align-items: center; background: #fff; border-radius: .9em; padding: .75em .8em; margin-top: .55em; font-size: .84em; }
+.row .d { font-size: 1.35em; }
+.row.on { background: var(--night); color: #fff; }
+.row em { font-style: normal; font-weight: 700; }
+.tk { background: var(--night); color: #fff; height: 27em; position: relative; }
+.tk .scene { height: 11.5em; }
+.tk .stub { position: absolute; inset: 9.4em 1em 1em; background: #fff; color: var(--text); border-radius: 1.1em; padding: 1.2em; display: flex; flex-direction: column; gap: .8em; }
+.tk .d { font-size: 1.6em; }
+.tk .two { display: grid; grid-template-columns: 1fr 1fr; gap: .8em; }
+.code { margin-top: auto; height: 3em; background: repeating-linear-gradient(90deg, var(--text) 0 .14em, transparent 0 .3em, var(--text) 0 .62em, transparent 0 .74em, var(--text) 0 .82em, transparent 0 1.1em); }
+.berths { background: var(--paper); height: 16em; padding: 1.2em 1.3em; }
+.berths .d { font-size: 1.4em; margin-bottom: .7em; }
+.car { display: grid; grid-template-columns: repeat(6, 1fr); gap: .45em; }
+.car i { font-style: normal; height: 2.5em; border-radius: .5em; background: #fff; display: grid; place-items: center; font-size: .9em; font-weight: 600; }
+.car .x { background: var(--hill); color: #fff; opacity: .45; }
+.car .me { background: var(--glow); color: var(--night); }
+.berths p { font-size: .85em; margin-top: 1em; }
+.sw { height: 16em; padding: 1.2em 1.3em; }
+.sw .d { font-size: 3.6em; }
+.sw p { font-size: .85em; margin-top: .3em; }
+.sw div:last-child { display: grid; grid-template-columns: repeat(5, 1fr); height: 5.4em; border-radius: .7em; overflow: hidden; margin-top: 1em; }
 
-/* ── Sections below the fold ── */
-.section {
-  max-width: 860px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 72px 0;
-  border-top: 1px solid var(--colors-rule-soft);
-}
-.section-eyebrow {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--colors-muted);
-  margin-bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.section-eyebrow::before {
-  content: "";
-  width: 16px;
-  height: 1px;
-  background: var(--colors-rule);
-  display: block;
-}
-.section h2 {
-  font-family: var(--typography-body-font-family), sans-serif;
-  font-weight: 600;
-  font-size: clamp(22px, 2.4vw, 28px);
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-  margin-bottom: 16px;
-  color: var(--colors-ink);
-}
-.section p {
-  font-family: var(--typography-body-font-family), sans-serif;
-  font-weight: 300;
-  font-size: 16px;
-  line-height: 1.65;
-  color: var(--colors-ink-soft);
-  max-width: 600px;
-}
-.section p strong {
-  font-weight: 600;
-  color: var(--colors-ink);
-}
+/* ── Works with ── */
+.with { padding-block: clamp(56px, 6vw, 88px); }
+.with .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 20px 48px; align-items: baseline; }
+.with p { font-size: 18px; color: var(--soft); }
+.with ul { display: flex; flex-wrap: wrap; gap: 6px 1.1em; font-size: clamp(25px, 2.75vw, 38px); font-weight: 600; letter-spacing: -.035em; line-height: 1.2; }
 
-/* ── What is Frameground ── */
-.what-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+/* ── Comments ── */
+.split { display: grid; grid-template-columns: 1.15fr 1fr; background: var(--lilac); }
+.split .copy { padding: clamp(56px, 7vw, 112px) var(--gutter) clamp(56px, 7vw, 112px) clamp(20px, 4vw, 64px); align-self: center; max-width: 660px; }
+.split .lede { margin: 22px 0 30px; }
+.stagec { background: #c6b2ec; display: grid; place-items: center; padding: 56px 24px; overflow: hidden; }
+.talk { position: relative; font-size: clamp(14px, 1.45vw, 20px); width: 31em; max-width: 100%; }
+.talk .frame { position: relative; width: 17em; }
+.pin { position: absolute; left: 13.6em; top: 15.6em; width: 2.1em; height: 2.1em; border-radius: 50% 50% 50% 0; background: #3654ff; color: #fff; display: grid; place-items: center; font-weight: 700; box-shadow: 0 0 0 .2em #fff; }
+.thread { position: absolute; left: 53%; top: 52%; width: 260px; background: #fff; border-radius: 14px; padding: 16px 18px; font-size: 15px; line-height: 1.4; box-shadow: 0 24px 50px -16px rgb(45 26 64 / .5); display: grid; gap: 12px; }
+.thread b { display: block; font-size: 14px; }
+.reply { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -12px; transition: grid-template-rows .35s, opacity .35s, margin .35s; }
+.reply p { overflow: hidden; }
+.reply b { color: #6a3fd1; }
+.time { transition: font-size .45s cubic-bezier(.2, .9, .25, 1); }
+.done .time { font-size: 3.1em !important; }
+.done .reply { grid-template-rows: 1fr; opacity: 1; margin-top: 0; }
 
-/* ── Pillars ── */
-.pillars {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 32px;
-  margin-top: 36px;
-}
-.pillar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.pillar-label {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--colors-accent);
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--colors-rule-soft);
-}
-.pillar h3 {
-  font-family: var(--typography-body-font-family), sans-serif;
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: -0.01em;
-  color: var(--colors-ink);
-}
-.pillar p {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--colors-ink-soft);
-  max-width: none;
-}
+/* ── Alternatives ── */
+.alts { background: var(--aubergine); color: #fff; padding-block: clamp(64px, 8vw, 128px); }
+.head { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px 56px; align-items: end; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: clamp(36px, 5vw, 72px); }
+.three li { container-type: inline-size; color: var(--ink); }
+.three .frame { position: relative; font-size: calc(100cqw / 40); }
+.three .bar { font-size: 14px; height: 36px; padding: 0 14px; }
+.alt { height: 34em; }
+.alt.land .scene { height: 30.4em; }
+.alt.land .d.big { font-size: 3.7em; }
+.v2 { background: var(--paper); display: grid; grid-template-columns: 1.1fr 1fr; gap: 1.4em; padding: 2em; }
+.v2 .arch { border-radius: 20em 20em 1em 1em; overflow: hidden; background: var(--night); }
+.v2 > div:first-child { display: flex; flex-direction: column; align-items: flex-start; }
+.v2 .big { font-size: 3.6em; margin: auto 0 .4em; }
+.v2 p { margin-bottom: 1.4em; font-size: 1.15em; }
+.v3 { background: var(--glow); color: var(--night); padding: 2em; display: flex; flex-direction: column; }
+.v3 .big { font-size: 3.3em; margin: .7em 0 auto; }
+.v3 ol { font-size: 1.2em; }
+.v3 li { container-type: normal; color: inherit; display: grid; grid-template-columns: 4em 1fr auto; border-top: .12em solid var(--night); padding: .62em 0; font-weight: 600; }
 
-/* ── File tree ── */
-.tree-block {
-  margin-top: 28px;
-  border: 1px solid var(--colors-rule);
-  background: var(--colors-paper);
-  padding: 20px 24px;
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 12px;
-  line-height: 1.8;
-  color: var(--colors-ink-soft);
-  position: relative;
-  overflow-x: auto;
-  white-space: pre;
-}
-.tree-block::before {
-  content: "~/projects/my-app";
-  position: absolute;
-  top: 0;
-  right: 0;
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--colors-muted);
-  padding: 6px 10px;
-  opacity: 0.7;
-}
-.tree-block .t-dir { color: var(--colors-ink); font-weight: 500; }
-.tree-block .t-file { color: var(--colors-ink-soft); }
-.tree-block .t-comment { color: var(--colors-muted); font-size: 11px; }
+/* ── Files ── */
+.files { padding-block: clamp(64px, 8vw, 128px); }
+.files .grid { display: grid; grid-template-columns: 1fr 1.25fr; margin-top: clamp(36px, 5vw, 64px); border-radius: 20px; overflow: hidden; font: 400 15px/1.95 var(--mono); }
+.tree { background: #f1ecf8; padding: 32px clamp(20px, 3vw, 40px); }
+.tree li { display: flex; justify-content: space-between; gap: 16px; }
+.tree span { font-family: var(--sans); color: var(--soft); text-align: right; }
+.diff { background: var(--aubergine); color: #e9e0f3; padding: 32px 0; overflow-x: auto; }
+.diff div { white-space: pre; padding: 0 clamp(20px, 3vw, 40px); min-width: max-content; }
+.diff .m { background: #6b2a4b; color: #ffd9e4; } .diff .p { background: #24584d; color: #d5f7e8; }
 
-/* ── Agent grid ── */
-.agent-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 28px;
-}
-.agent-tag {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--colors-ink-soft);
-  padding: 6px 14px;
-  border: 1px solid var(--colors-rule);
-  background: var(--colors-paper);
-  transition: border-color 220ms ease, color 220ms ease;
-}
-.agent-tag:hover {
-  border-color: var(--colors-accent);
-  color: var(--colors-accent);
-}
+/* ── Tokens ── */
+.film { background: var(--marigold); padding-block: clamp(64px, 8vw, 128px); }
+.film .app { margin-top: clamp(36px, 5vw, 64px); }
 
-/* ── Compare strip ── */
-.compare-table {
-  width: 100%;
-  margin-top: 28px;
-  border-collapse: collapse;
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 12px;
-}
-.compare-table th {
-  font-weight: 500;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--colors-muted);
-  text-align: left;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--colors-rule);
-}
-.compare-table th.highlight {
-  color: var(--colors-accent);
-}
-.compare-table td {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--colors-rule-soft);
-  color: var(--colors-ink-soft);
-  vertical-align: top;
-}
-.compare-table tr:last-child td { border-bottom: none; }
-.compare-table td:first-child {
-  color: var(--colors-muted);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-}
-.compare-table .yes { color: var(--colors-accent); font-weight: 500; }
-.compare-table .no { color: var(--colors-muted); }
+/* ── Open source + questions ── */
+.own { padding-block: clamp(72px, 9vw, 144px); }
+.own .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px 48px; margin-top: clamp(36px, 4vw, 60px); }
+.own .cols p { color: var(--soft); margin-top: 6px; }
+.faq { padding-bottom: clamp(72px, 9vw, 144px); }
+.faq .wrap { display: grid; grid-template-columns: 1fr 1.6fr; gap: 28px 56px; }
+.faq h2 { font-size: clamp(32px, 3.4vw, 48px); }
+details { border-bottom: 1px solid var(--line); }
+details:first-child { border-top: 1px solid var(--line); }
+summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 20px; padding: 21px 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-weight: 400; font-size: 27px; line-height: 1; }
+details[open] summary::after { content: "–"; }
+details p { padding: 0 48px 24px 0; color: var(--soft); }
+.end { background: var(--marigold); padding-block: clamp(72px, 9vw, 140px); }
+.end h2 { font-size: clamp(44px, 7vw, 104px); letter-spacing: -.05em; line-height: .95; margin-bottom: 36px; }
 
-/* ── FAQ ── */
-.faq-list {
-  display: flex;
-  flex-direction: column;
-  margin-top: 8px;
+@media (max-width: 960px) {
+  .hero-copy, .head, .split, .with .wrap, .faq .wrap, .files .grid { grid-template-columns: minmax(0, 1fr); }
+  .split .copy { padding-inline: var(--gutter); max-width: none; }
+  .stagec { order: 2; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .panel { border-left: 0; border-top: 1px solid var(--line); }
+  .panel > p { margin-bottom: 12px; }
+  .pals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pal span { gap: 2px; } .pal i { flex: 1; width: auto; }
+  .vals { display: none; }
+  .three { grid-template-columns: repeat(3, min(80vw, 420px)); overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: calc(var(--gutter) * -1); padding: 2px var(--gutter) 12px; scroll-padding: var(--gutter); }
+  .three > li { scroll-snap-align: start; }
 }
-.faq-item {
-  border-bottom: 1px solid var(--colors-rule-soft);
-}
-.faq-q {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 18px 0;
-  cursor: pointer;
-  font-family: var(--typography-body-font-family), sans-serif;
-  font-weight: 500;
-  font-size: 15px;
-  color: var(--colors-ink);
-  letter-spacing: -0.01em;
-  background: none;
-  border: none;
-  width: 100%;
-  text-align: left;
-  transition: color 220ms ease;
-}
-.faq-q:hover { color: var(--colors-accent); }
-.faq-q .faq-icon {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 14px;
-  color: var(--colors-muted);
-  transition: transform 220ms ease;
-  flex-shrink: 0;
-  margin-left: 16px;
-}
-.faq-item.open .faq-icon { transform: rotate(45deg); }
-.faq-a {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 320ms cubic-bezier(0.2,0.8,0.2,1), padding 320ms ease;
-  padding: 0 0;
-}
-.faq-item.open .faq-a {
-  max-height: 300px;
-  padding: 0 0 18px;
-}
-.faq-a p {
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--colors-ink-soft);
-}
-
-/* ── Footer ── */
-.footer {
-  border-top: 1px solid var(--colors-rule-soft);
-  padding: 28px 0 36px;
-  max-width: 860px;
-  width: 100%;
-  margin: 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.footer-left {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 11px;
-  color: var(--colors-muted);
-  letter-spacing: 0.06em;
-}
-.footer-right {
-  display: flex;
-  gap: 20px;
-}
-.footer-right a {
-  font-family: var(--typography-mono-font-family), monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--colors-muted);
-  text-decoration: none;
-  transition: color 220ms ease;
-}
-.footer-right a:hover { color: var(--colors-ink); }
-
-/* ── Animations ── */
-.reveal { opacity: 0; animation: fade 360ms cubic-bezier(0.2,0.8,0.2,1) forwards; }
-.r1 { animation-delay: 0ms; }
-.r2 { animation-delay: 60ms; }
-.r3 { animation-delay: 120ms; }
-.r4 { animation-delay: 180ms; }
-.r5 { animation-delay: 240ms; }
-.r6 { animation-delay: 300ms; }
-.r7 { animation-delay: 360ms; }
-@keyframes fade { to { opacity: 1; } }
-
 @media (max-width: 720px) {
-  .stage { padding: 0 20px; }
-  .hero { padding: 24px 0 32px; }
-  .video-frame { box-shadow: 4px 4px 0 var(--colors-accent-glow); }
-  .ctas { flex-direction: column; gap: 16px; align-items: flex-start; }
-  .pillars { grid-template-columns: 1fr; gap: 28px; }
-  .section { padding: 48px 0; }
-  .compare-table { font-size: 11px; }
-  .compare-table th, .compare-table td { padding: 8px 10px; }
-  .footer { flex-direction: column; gap: 16px; align-items: flex-start; }
+  .player video { aspect-ratio: 4 / 5; }
+  .controls { padding-left: 12px; }
+  .controls span { display: none; }
+  .controls button { flex: 1; }
+  .sheet { font-size: 8.6px; height: 58em; margin-top: 0; }
+  .sheet .f-land { left: 1.6em !important; top: 7em !important; }
+  .sheet .f-find { left: 1.6em !important; top: 39.6em !important; }
+  .sheet .f-tick { left: 17.6em !important; top: 39.6em !important; }
+  .sheet .f-berth, .sheet .f-sw { display: none; }
+  .tools { display: none; }
+  .own .cols { grid-template-columns: 1fr; }
+  .hero-copy .actions > *, .end .actions > * { width: 100%; }
+  .command { justify-content: space-between; }
+  .talk { width: 17em; font-size: 15px; padding-bottom: 50px; }
+  .thread { left: auto; right: -20px; top: 21em; }
+  .tree li { display: block; line-height: 1.5; margin-bottom: 12px; } .tree span { display: block; text-align: left; font-size: 15px; }
+  .diff { font-size: 13px; }
+  details p { padding-right: 0; }
 }
 </style>
 </head>
 <body>
-<div class="stage">
-  <nav class="topbar reveal r1">
-    <div class="wordmark">
-      <svg class="mark" viewBox="0 0 80 64" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">
-        <polyline points="16,12 4,32 16,52"/>
-        <polyline points="64,12 76,32 64,52"/>
-        <rect x="26" y="22" width="28" height="20" fill="var(--colors-accent)" stroke="none"/>
-      </svg>
-      <span>frame<span class="ground">ground</span></span>
-    </div>
-    <div class="nav-links">
-      <a class="navlink" href="#what">About</a>
-      <a class="navlink" href="#compare">Compare</a>
-      <a class="navlink" href="https://github.com/basta/frameground">GitHub</a>
-    </div>
-  </nav>
 
-  <main class="hero">
-    <p class="eyebrow reveal r2">Open Source &middot; Local-First &middot; Agent-Agnostic</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 8 80 48"><g fill="none" stroke="currentColor" stroke-width="6"><path d="M17 11 5 32l12 21M63 11l12 21-12 21"/></g><path fill="currentColor" d="M26 22h28v20H26z"/></symbol>
+  <symbol id="scene" viewBox="0 0 640 400" preserveAspectRatio="xMidYMax slice">
+    <path style="fill:var(--night)" d="M0 0h640v400H0z"/>
+    <path style="fill:var(--hill)" opacity=".35" d="M0 150h640v250H0z"/>
+    <path style="fill:var(--hill)" opacity=".5" d="M0 205h640v195H0z"/>
+    <g fill="#fff" opacity=".8"><circle cx="60" cy="50" r="1.6"/><circle cx="150" cy="96" r="1.2"/><circle cx="255" cy="34" r="1.5"/><circle cx="352" cy="84" r="1.1"/><circle cx="420" cy="40" r="1.7"/><circle cx="590" cy="46" r="1.4"/><circle cx="610" cy="130" r="1.2"/><circle cx="395" cy="130" r="1.2"/></g>
+    <circle cx="505" cy="118" r="42" style="fill:var(--lamp)"/>
+    <path style="fill:var(--glow)" d="m0 262 70-52 48 30 92-88 66 64 40-30 84 74 70-62 58 48 52-40 60 50v144H0z"/>
+    <path fill="#fff" opacity=".85" d="m210 152-30 29 17 5 13-9 14 11 15-8zM470 198l-20 18 13 4 9-6 14 5 6-3z"/>
+    <path style="fill:var(--hill)" d="M0 300c70-36 130-30 200-8s130 18 220-12 160-20 220 4v116H0z"/>
+    <!-- viaduct -->
+    <path style="fill:var(--night)" fill-rule="evenodd" d="M0 306h640v94H0zM22 400v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48zm58 0v-48a20 20 0 0 1 40 0v48z"/>
+    <!-- train -->
+    <path style="fill:var(--night)" d="M96 276h118v28H96zM218 276h118v28H218zM340 276h118v28H340zM462 276h84c20 0 34 12 40 28H462z"/>
+    <path style="stroke:var(--lamp)" stroke-width="9" stroke-dasharray="12 7" d="M106 288h100M228 288h100M350 288h100M472 288h68"/>
+  </symbol>
+</svg>
 
-    <div class="prompt-monument reveal r3" aria-label="Example prompt">
-      <span class="slash">/frame</span><span class="prompt-text">a dashboard with revenue charts</span>
-    </div>
-
-    <div class="headline-block reveal r4">
-      <h1 class="head">The open source AI design tool. <strong>One sentence in, a rendered frame out.</strong></h1>
-    </div>
-
-    <div class="video-hero reveal r5" aria-label="Frameground app demo">
-      <div class="video-frame">
-        <div class="vh-chrome">
-          <span class="vh-id"><span class="vh-dot"></span>tidepool &middot; canvas</span>
-          <button type="button" class="vh-sound" id="hero-sound" aria-pressed="false">
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path class="vh-waves" d="M11 5.5c1 .7 1.5 1.5 1.5 2.5s-.5 1.8-1.5 2.5M12.5 3.5c1.6 1.1 2.5 2.7 2.5 4.5s-.9 3.4-2.5 4.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path class="vh-x" d="M11 6l4 4M15 6l-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-            <span class="vh-sound-label">Sound off</span>
-          </button>
-        </div>
-        <video class="hero-video" id="hero-video"
-               poster="media/hero-poster.jpg"
-               autoplay muted loop playsinline preload="auto">
-          <source src="media/hero.mp4" type="video/mp4">
-        </video>
-      </div>
-    </div>
-
-    <div class="ctas reveal r6">
-      <a class="btn btn-primary" href="quickstart.html">Quickstart<span class="arrow">&rarr;</span></a>
-      <a class="docs-link" href="https://github.com/basta/frameground#readme">Read the docs</a>
-    </div>
-  </main>
-
-  <!-- ── What is Frameground ── -->
-  <section class="section" id="what">
-    <div class="section-eyebrow">What is Frameground</div>
-    <div class="what-body">
-      <h2>A design tool your coding agent can drive.</h2>
-      <p>Frameground is an <strong>open-source Figma alternative</strong> built for AI workflows. Describe a screen, and your agent writes an HTML file to disk. Frameground watches the filesystem, renders it as an iframe, and pins it to an infinite canvas.</p>
-      <p>No accounts. No cloud. No proprietary format. <strong>Your designs are files on your machine</strong> &mdash; version them with git, edit them with vim, review them in a PR.</p>
-    </div>
-
-    <div class="pillars">
-      <div class="pillar">
-        <div class="pillar-label">01 &mdash; Open Source</div>
-        <h3>MIT licensed. Fork it, extend it, own it.</h3>
-        <p>Every line of code is on GitHub. No telemetry, no usage limits, no "free tier." You run it, you control it.</p>
-      </div>
-      <div class="pillar">
-        <div class="pillar-label">02 &mdash; Filesystem-Native</div>
-        <h3>Your designs are files. Always were.</h3>
-        <p>Each frame is a plain HTML file in a project directory. The manifest is JSON. The layout is JSON. <code>cat</code> it, <code>grep</code> it, <code>git diff</code> it.</p>
-      </div>
-      <div class="pillar">
-        <div class="pillar-label">03 &mdash; Agent-Agnostic</div>
-        <h3>If it can write a file, it can design.</h3>
-        <p>Frameground works with any coding agent. Not locked to one model or one provider. Bring whatever tool you already use.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── Filesystem ── -->
-  <section class="section" id="filesystem">
-    <div class="section-eyebrow">On Disk</div>
-    <h2>This is what a project looks like.</h2>
-    <p>No binary blobs. No cloud sync. Just a directory you can <code>ls</code>.</p>
-
-    <div class="tree-block">
-<span class="t-dir">my-app/</span>
-├── <span class="t-file">PROJECT.md</span>          <span class="t-comment"># what you're building</span>
-├── <span class="t-file">DESIGN.md</span>           <span class="t-comment"># design tokens (colors, type, spacing)</span>
-├── <span class="t-file">FEEL.md</span>             <span class="t-comment"># motion, composition, vibe</span>
-├── <span class="t-file">frames.json</span>         <span class="t-comment"># manifest — [{id, name, file}]</span>
-├── <span class="t-file">dashboard.html</span>      <span class="t-comment"># a frame — self-contained HTML</span>
-├── <span class="t-file">login.html</span>
-├── <span class="t-file">pricing.html</span>
-└── <span class="t-dir">.opendesign/</span>
-    └── <span class="t-file">layout.json</span>     <span class="t-comment"># canvas positions (x, y, w, h)</span>
-    </div>
-  </section>
-
-  <!-- ── Agent-agnostic ── -->
-  <section class="section" id="agents">
-    <div class="section-eyebrow">Bring Your Own Agent</div>
-    <h2>Works with any coding agent.</h2>
-    <p>Frameground watches your project directory. Any agent that can write an HTML file &mdash; or hit a local HTTP endpoint &mdash; can put a frame on the canvas. No plugins, no integrations, no setup.</p>
-
-    <div class="agent-grid">
-      <span class="agent-tag">Claude Code</span>
-      <span class="agent-tag">Cursor</span>
-      <span class="agent-tag">Windsurf</span>
-      <span class="agent-tag">Cline</span>
-      <span class="agent-tag">aider</span>
-      <span class="agent-tag">Copilot</span>
-      <span class="agent-tag">OpenCode</span>
-      <span class="agent-tag">Gemini CLI</span>
-      <span class="agent-tag">your own script</span>
-    </div>
-  </section>
-
-  <!-- ── Compare ── -->
-  <section class="section" id="compare">
-    <div class="section-eyebrow">How it Compares</div>
-    <h2>Different tools, different values.</h2>
-    <p>Claude Design and Google Stitch are impressive. They're also closed-source, cloud-hosted, and tied to a single model. Frameground takes a different approach.</p>
-
-    <table class="compare-table">
-      <thead>
-        <tr>
-          <th></th>
-          <th class="highlight">Frameground</th>
-          <th>Claude Design</th>
-          <th>Google Stitch</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>Source</td>
-          <td class="yes">Open (MIT)</td>
-          <td class="no">Closed</td>
-          <td class="no">Closed</td>
-        </tr>
-        <tr>
-          <td>Runs on</td>
-          <td class="yes">Your machine</td>
-          <td class="no">Cloud</td>
-          <td class="no">Cloud</td>
-        </tr>
-        <tr>
-          <td>File format</td>
-          <td class="yes">HTML + JSON</td>
-          <td class="no">Proprietary</td>
-          <td class="no">Proprietary</td>
-        </tr>
-        <tr>
-          <td>Agent</td>
-          <td class="yes">Any</td>
-          <td class="no">Claude only</td>
-          <td class="no">Gemini only</td>
-        </tr>
-        <tr>
-          <td>Git-friendly</td>
-          <td class="yes">Yes</td>
-          <td class="no">No</td>
-          <td class="no">No</td>
-        </tr>
-        <tr>
-          <td>Cost</td>
-          <td class="yes">Free</td>
-          <td class="no">Subscription</td>
-          <td class="no">Usage-based</td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
-
-  <!-- ── FAQ ── -->
-  <section class="section" id="faq">
-    <div class="section-eyebrow">FAQ</div>
-    <h2>Common questions.</h2>
-
-    <div class="faq-list">
-      <div class="faq-item">
-        <button class="faq-q">What is Frameground? <span class="faq-icon">+</span></button>
-        <div class="faq-a">
-          <p>An open-source design tool that renders AI-generated HTML frames on an infinite canvas. Think of it as a Figma-like surface that any coding agent can write to &mdash; by creating files on disk or calling a local HTTP API.</p>
-        </div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-q">How is this different from Claude Design or Google Stitch? <span class="faq-icon">+</span></button>
-        <div class="faq-a">
-          <p>Those are great products, but they're closed-source, cloud-only, and locked to a single AI provider. Frameground is MIT-licensed, runs locally, and works with any agent that can write a file. Your designs stay on your filesystem as plain HTML &mdash; no proprietary formats.</p>
-        </div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-q">Which AI models or agents does it work with? <span class="faq-icon">+</span></button>
-        <div class="faq-a">
-          <p>All of them. Frameground watches your project directory for file changes and exposes a local HTTP API. Any tool that can write an HTML file &mdash; Claude Code, Cursor, Windsurf, Cline, aider, a bash script &mdash; can create frames on the canvas.</p>
-        </div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-q">Do I need an account or API key? <span class="faq-icon">+</span></button>
-        <div class="faq-a">
-          <p>No. Frameground itself requires no account, no API key, and no internet connection. You bring your own coding agent &mdash; however you've already set that up is all you need.</p>
-        </div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-q">Can I use it with git? <span class="faq-icon">+</span></button>
-        <div class="faq-a">
-          <p>Yes &mdash; that's a core design goal. Projects are directories with HTML files and JSON manifests. You can commit them, branch them, diff them, and review frames in pull requests just like code.</p>
-        </div>
-      </div>
-      <div class="faq-item">
-        <button class="faq-q">Is it really free? <span class="faq-icon">+</span></button>
-        <div class="faq-a">
-          <p>Yes. MIT license, no telemetry, no usage limits. You run it on your own machine. The only cost is whatever you pay for the AI agent you choose to use with it.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── Footer ── -->
-  <footer class="footer">
-    <div class="footer-left">Frameground &middot; MIT License</div>
-    <div class="footer-right">
+<header class="top">
+  <div class="wrap">
+    <a class="wordmark" href="index.html"><svg viewBox="0 8 80 48" aria-hidden="true"><use href="#logo"/></svg>frameground</a>
+    <nav aria-label="Main">
+      <a class="wide" href="#features">Features</a>
+      <a class="wide" href="#open-source">Open source</a>
       <a href="https://github.com/basta/frameground">GitHub</a>
-      <a href="quickstart.html">Quickstart</a>
-    </div>
-  </footer>
-</div>
+      <a class="btn" href="quickstart.html">Get started</a>
+    </nav>
+  </div>
+</header>
 
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-copy">
+      <h1>Your coding agent can design now.</h1>
+      <div>
+        <p class="lede">Describe a screen and your agent draws it on a canvas you can rearrange, comment on and restyle. Every frame is real HTML, saved in your own folder. Free and open source.</p>
+        <div class="actions">
+          <a class="btn" href="quickstart.html">Get started</a>
+          <button class="command" type="button" data-copy="npx frameground init">npx frameground init <span aria-live="polite">Copy</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="player">
+      <video id="video" poster="media/demo-poster.jpg" muted loop playsinline preload="metadata" aria-label="Demo: an agent designs a night train app on the canvas, the palette changes, and a comment gets fixed">
+        <source src="media/demo-phone.mp4" type="video/mp4" media="(max-width: 720px)" />
+        <source src="media/demo.mp4" type="video/mp4" />
+      </video>
+      <div class="controls">
+        <span>From one sentence to six screens</span>
+        <button type="button" id="play">Play</button>
+        <button type="button" id="sound">Turn sound on</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="with">
+  <div class="wrap">
+    <p>Works with the agent you already use</p>
+    <ul><li>Claude Code</li><li>Codex</li><li>Gemini CLI</li><li>opencode</li><li>Cursor</li><li>aider</li><li>anything that can write a file</li></ul>
+  </div>
+</section>
+
+<section class="split" id="features">
+  <div class="stagec">
+    <div class="talk nj" id="talk">
+      <div class="frame">
+        <div class="bar">Ticket <i>ticket.html</i></div>
+        <div class="tk" style="height:29em"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
+          <div class="stub"><div class="d">Prague to Zürich</div><span><small>Departs</small><b class="d time" style="font-size:1.35em">18:27</b></span><div class="two"><span><small>Coach</small><b>21</b></span><span><small>Berth</small><b>14</b></span></div><div class="code"></div></div>
+        </div>
+      </div>
+      <div class="pin" aria-hidden="true">1</div>
+      <div class="thread" aria-live="polite">
+        <p><b>You</b>Make the departure time bigger. It’s what people check on the platform.</p>
+        <div class="reply"><p><b>Agent</b><span id="answer"></span></p></div>
+      </div>
+    </div>
+  </div>
+  <div class="copy">
+    <h2>Point at what’s wrong. Your agent fixes it.</h2>
+    <p class="lede">Pin a comment to any spot on a frame, the way you would for a teammate. Run <code>/feedback</code> and your agent makes the change, then replies in the thread.</p>
+    <button class="btn" type="button" id="fix">Run /feedback</button>
+  </div>
+</section>
+
+<section class="alts">
+  <div class="wrap">
+    <div class="head">
+      <h2>See three directions before you commit to one.</h2>
+      <p class="lede">Ask for <code>/alternatives</code> and your agent designs several takes on the same screen, side by side on the canvas.</p>
+    </div>
+    <ul class="three nj" tabindex="0" aria-label="Three versions of the same landing page">
+      <li><div class="frame"><div class="bar">Landing, the view</div><div class="land alt"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg><div class="nnav"><span class="d">Nightjar</span><span>Routes</span><span>Cabins</span></div><div class="d big">Sleep there. Wake up there.</div></div></div></li>
+      <li><div class="frame" data-pal="pine"><div class="bar">Landing, the window</div><div class="nj alt v2" data-pal="pine"><div><span class="d" style="font-size:1.4em">Nightjar</span><div class="d big">A bed with a view.</div><p>Night trains across Europe, from €34.</p><span class="pill">Find a bed</span></div><div class="arch"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg></div></div></div></li>
+      <li><div class="frame"><div class="bar">Landing, the timetable</div><div class="nj alt v3" data-pal="berry"><span class="d" style="font-size:1.4em">Nightjar</span><div class="d big">Tonight, from Prague</div><ol><li><span>18:27</span><span>Zürich</span><span>€69</span></li><li><span>20:04</span><span>Kraków</span><span>€39</span></li><li><span>21:50</span><span>Košice</span><span>€34</span></li><li><span>22:15</span><span>Berlin</span><span>€45</span></li></ol></div></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="files">
+  <div class="wrap">
+    <div class="head">
+      <h2>Your designs live in git, next to your code.</h2>
+      <p class="lede">A project is a folder and a frame is an HTML file. Branch a redesign, review it in a pull request, or open it in your editor.</p>
+    </div>
+    <div class="grid">
+      <ul class="tree">
+        <li>PROJECT.md <span>what you’re building</span></li>
+        <li>DESIGN.md <span>colors, type, spacing</span></li>
+        <li>FEEL.md <span>motion and mood</span></li>
+        <li>frames.json <span>the list of frames</span></li>
+        <li>landing.html <span>a frame</span></li>
+        <li>tonight.html <span>a frame</span></li>
+        <li>ticket.html <span>a frame</span></li>
+      </ul>
+      <div class="diff" tabindex="0" aria-label="Example git diff of ticket.html"><div>git diff ticket.html</div><div> </div><div>  &lt;small&gt;Departs&lt;/small&gt;</div><div class="m">- &lt;b class="time"&gt;18:27&lt;/b&gt;</div><div class="p">+ &lt;b class="time time-large"&gt;18:27&lt;/b&gt;</div><div> </div><div class="p">+ .time-large { font-size: 50px; }</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="film">
+  <div class="wrap">
+    <div class="head">
+      <h2>Try it. Pick a palette.</h2>
+      <p class="lede">Colors and type live in one file that all your frames share, so one change restyles the whole project.</p>
+    </div>
+    <div class="app">
+      <div class="board">
+        <div class="crumb">Projects / <b>nightjar</b></div>
+        <div class="tools" aria-hidden="true"><span>Search</span><span>Comment</span><span>Chat</span><span>Tokens</span></div>
+        <div class="sheet nj" id="sheet" role="group" aria-label="Sample Frameground canvas with five frames for a sleeper train app">
+          <div class="frame f-land" style="left:2.2em;top:4.6em;width:40em">
+            <div class="bar">Landing page <i>landing.html</i></div>
+            <div class="land"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
+              <div class="nnav"><span class="d">Nightjar</span><span>Routes</span><span>Cabins</span><span>My trips</span></div>
+              <div class="d big">Sleep there. Wake up there.</div>
+              <div class="find"><span><small>From</small><b>Prague</b></span><span><small>To</small><b>Zürich</b></span><span><small>Night of</small><b>Fri 15 Jan</b></span><span class="pill">Find a bed</span></div>
+            </div>
+          </div>
+          <div class="frame f-find" style="left:44.6em;top:4.6em;width:14em">
+            <div class="bar">Tonight <i>tonight.html</i></div>
+            <div class="phone"><div class="d">Leaving tonight</div>
+              <div class="row on" style="margin-top:1.2em"><span class="d">18:27</span><span><b>Zürich</b><small>Direct</small></span><em>€69</em></div>
+              <div class="row"><span class="d">20:04</span><span><b>Kraków</b><small>Direct</small></span><em>€39</em></div>
+              <div class="row"><span class="d">21:50</span><span><b>Košice</b><small>Direct</small></span><em>€34</em></div>
+              <div class="row"><span class="d">22:15</span><span><b>Berlin</b><small>1 change</small></span><em>€45</em></div>
+              <div class="row"><span class="d">23:02</span><span><b>Split</b><small>1 change</small></span><em>€82</em></div>
+            </div>
+          </div>
+          <div class="frame f-tick" style="left:60.4em;top:7.4em;width:13.2em">
+            <div class="bar">Ticket <i>ticket.html</i></div>
+            <div class="tk"><svg class="scene" aria-hidden="true"><use href="#scene"/></svg>
+              <div class="stub"><div class="d">Prague to Zürich</div><div class="two"><span><small>Departs</small><b>18:27</b></span><span><small>Arrives</small><b>09:05</b></span><span><small>Coach</small><b>21</b></span><span><small>Berth</small><b>14</b></span></div><div class="code"></div></div>
+            </div>
+          </div>
+          <div class="frame f-berth" style="left:2.2em;top:36em;width:20em">
+            <div class="bar">Berth picker <i>berths.html</i></div>
+            <div class="berths"><div class="d">Pick your berth</div><div class="car"><i>11</i><i class="x">12</i><i>13</i><i class="me">14</i><i class="x">15</i><i>16</i><i class="x">21</i><i>22</i><i>23</i><i class="x">24</i><i>25</i><i>26</i></div></div>
+          </div>
+          <div class="frame f-sw" style="left:24em;top:36em;width:18.2em">
+            <div class="bar">Design reference <i>design-reference.html</i></div>
+            <div class="sw"><div class="d">Aa</div><div><i style="background:var(--night)"></i><i style="background:var(--hill)"></i><i style="background:var(--glow)"></i><i style="background:var(--lamp)"></i><i style="background:var(--paper)"></i></div></div>
+          </div>
+        </div>
+      </div>
+      <aside class="panel" aria-label="Design tokens">
+        <h2>Tokens</h2>
+        <p>Pick a palette. Every frame follows.</p>
+        <div class="pals" id="pals"></div>
+        <ul class="vals" id="vals"></ul>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="own" id="open-source">
+  <div class="wrap">
+    <h2>Free, open source and running on your machine.</h2>
+    <div class="cols">
+      <div><h3>No account</h3><p>Frameground needs no sign-up and no API key. Your agent keeps the login it already has.</p></div>
+      <div><h3>No telemetry</h3><p>The canvas runs locally and your designs stay on your disk until you push them somewhere.</p></div>
+      <div><h3>MIT licensed</h3><p>Read it, fork it or build on it. <a href="https://github.com/basta/frameground">The source is on GitHub.</a></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <div>
+      <details><summary>How is this different from Claude Design or Google Stitch?</summary><p>Those run in the cloud with their makers’ own models. Frameground is open source, runs on your machine and works with whichever agent you choose. Your frames are plain HTML files from the start.</p></details>
+      <details><summary>Which agents does it work with?</summary><p>Ready-made commands are included for Claude Code, opencode and Gemini CLI, and Codex reads its instructions from AGENTS.md. Any other tool that can write a file, or call a local HTTP API, can add frames too.</p></details>
+      <details><summary>Can I bring in an app I already have?</summary><p>Yes. Run <code>/port</code> and your agent finds the app’s screens and recreates each one as a frame, ready to redesign.</p></details>
+      <details><summary>What does it cost?</summary><p>Frameground is free. You only pay for the agent you use with it.</p></details>
+      <details><summary>What do I need to run it?</summary><p>Node.js 20.19 or later, a browser and a coding agent.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="end">
+  <div class="wrap">
+    <h2>Describe your first screen.</h2>
+    <div class="actions">
+      <a class="btn" href="quickstart.html">Get started</a>
+      <button class="command" type="button" data-copy="npx frameground init">npx frameground init <span aria-live="polite">Copy</span></button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <a class="wordmark" href="index.html"><svg viewBox="0 8 80 48" aria-hidden="true"><use href="#logo"/></svg>frameground</a>
+    <ul><li><a href="quickstart.html">Quickstart</a></li><li><a href="https://github.com/basta/frameground#readme">Documentation</a></li><li><a href="https://github.com/basta/frameground">GitHub</a></li><li><a href="https://www.npmjs.com/package/frameground">npm</a></li></ul>
+    <p>Open source under the MIT license.</p>
+  </div>
+</footer>
+
+<script src="copy.js"></script>
 <script>
-(function(){
-  /* ── Hero video sound toggle ── */
-  var video = document.getElementById('hero-video');
-  var sound = document.getElementById('hero-sound');
-  if (video && sound) {
-    sound.addEventListener('click', function() {
-      video.muted = !video.muted;
-      if (!video.muted && video.paused) video.play();
-      sound.setAttribute('aria-pressed', String(!video.muted));
-      sound.querySelector('.vh-sound-label').textContent = video.muted ? 'Sound off' : 'Sound on';
+{
+  const $ = id => document.getElementById(id);
+  const sheet = $('sheet');
+
+  /* Palettes: the swatches are read from the same CSS variables the frames use. */
+  const names = ['night', 'hill', 'glow', 'lamp', 'paper'];
+  const read = key => {
+    const probe = document.createElement('div');
+    probe.className = 'nj';
+    probe.dataset.pal = key;
+    document.body.append(probe);
+    const css = getComputedStyle(probe);
+    const out = names.map(n => css.getPropertyValue('--' + n).trim());
+    probe.remove();
+    return out;
+  };
+  const pals = [['dusk', 'Dusk'], ['pine', 'Pine'], ['berry', 'Berry']].map(([key, label]) => ({ key, label, colors: read(key) }));
+  const pick = p => {
+    sheet.dataset.pal = p.key;
+    for (const b of $('pals').children) b.setAttribute('aria-pressed', b.dataset.key === p.key);
+    $('vals').innerHTML = names.map((n, i) => `<li>${n}<i style="background:${p.colors[i]}"></i><code>${p.colors[i]}</code></li>`).join('');
+  };
+  for (const p of pals) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pal'; b.dataset.key = p.key;
+    b.innerHTML = p.label + '<span>' + p.colors.map(c => `<i style="background:${c}"></i>`).join('') + '</span>';
+    b.onclick = () => pick(p);
+    $('pals').append(b);
+  }
+  pick(pals[0]);
+
+  /* Drag frames with a mouse or pen; touch keeps scrolling the page. */
+  let top = 10;
+  for (const f of sheet.querySelectorAll('.frame')) {
+    let x = 0, y = 0, from = null;
+    f.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch' || e.button) return;
+      from = [e.clientX - x, e.clientY - y];
+      f.setPointerCapture(e.pointerId);
+      f.classList.add('held');
+      f.style.zIndex = Math.min(++top, 39);
     });
+    f.addEventListener('pointermove', e => {
+      if (!from) return;
+      x = e.clientX - from[0]; y = e.clientY - from[1];
+      f.style.translate = `${x}px ${y}px`;
+    });
+    for (const end of ['pointerup', 'pointercancel']) f.addEventListener(end, () => { from = null; f.classList.remove('held'); });
   }
 
-  /* ── FAQ accordion ── */
-  document.querySelectorAll('.faq-q').forEach(function(btn) {
-    btn.addEventListener('click', function() {
-      var item = btn.parentElement;
-      var isOpen = item.classList.contains('open');
-      document.querySelectorAll('.faq-item').forEach(function(i) {
-        i.classList.remove('open');
-      });
-      if (!isOpen) item.classList.add('open');
-    });
-  });
-})();
+  $('fix').onclick = () => {
+    const done = $('talk').classList.toggle('done');
+    $('answer').textContent = done ? 'Done. The departure time now leads the ticket.' : '';
+    $('fix').textContent = done ? 'Undo' : 'Run /feedback';
+  };
+
+  /* Demo video: plays silently on its own unless the visitor prefers less motion. */
+  const video = $('video');
+  if (matchMedia('(max-width: 720px)').matches) video.poster = 'media/demo-phone-poster.jpg';
+  const label = () => {
+    $('play').textContent = video.paused ? 'Play' : 'Pause';
+    $('sound').textContent = video.muted ? 'Turn sound on' : 'Turn sound off';
+  };
+  for (const e of ['play', 'pause', 'volumechange']) video.addEventListener(e, label);
+  $('play').onclick = () => { if (video.paused) video.play().catch(() => {}); else video.pause(); };
+  $('sound').onclick = () => {
+    video.muted = !video.muted;
+    if (!video.muted) { video.currentTime = 0; video.play().catch(() => {}); }
+  };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(() => {});
+}
 </script>
 </body>
 </html>

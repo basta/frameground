@@ -167,7 +167,7 @@ server/           HTTP API + chokidar watcher + SSE; served by a Vite plugin in
                   development and by the `frameground` command (server/cli.ts)
 .claude/skills/   Claude Code skills (frame, frontend-design, port, alternatives, suggest, feedback)
 skills/           Mirror of the above (for discoverability)
-site/             Landing page (deployed to GitHub Pages)
+site/             Landing page and quickstart, plain HTML with a shared style.css (deployed to GitHub Pages)
 ```
 
 ## Contributing
