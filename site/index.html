@@ -25,7 +25,7 @@
 
 /* ── Video ── */
 .player { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 0 0 1px rgb(34 21 47 / .14), 0 40px 80px -30px rgb(45 26 64 / .5); }
-.player video { display: block; width: 100%; height: auto; }
+.player video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--lilac); }
 .controls { display: flex; gap: 8px; align-items: center; padding: 10px 12px 10px 22px; border-top: 1px solid var(--line); font-size: 15px; }
 .controls span { margin-right: auto; color: var(--soft); }
 .controls button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #f1ecf8; font-weight: 600; white-space: nowrap; }
@@ -197,6 +197,7 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
   .three > li { scroll-snap-align: start; }
 }
 @media (max-width: 720px) {
+  .player video { aspect-ratio: 4 / 5; }
   .controls { padding-left: 12px; }
   .controls span { display: none; }
   .controls button { flex: 1; }
@@ -265,9 +266,12 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
     </div>
 
     <div class="player">
-      <video id="video" poster="media/hero-poster.jpg" width="1920" height="1080" muted loop playsinline preload="metadata" src="media/hero.mp4" aria-label="Demo: an agent designs a surf forecast app on the Frameground canvas"></video>
+      <video id="video" poster="media/demo-poster.jpg" muted loop playsinline preload="metadata" aria-label="Demo: an agent designs a night train app on the canvas, the palette changes, and a comment gets fixed">
+        <source src="media/demo-phone.mp4" type="video/mp4" media="(max-width: 720px)" />
+        <source src="media/demo.mp4" type="video/mp4" />
+      </video>
       <div class="controls">
-        <span>An agent designs a surf forecast app</span>
+        <span>From one sentence to six screens</span>
         <button type="button" id="play">Play</button>
         <button type="button" id="sound">Turn sound on</button>
       </div>
@@ -343,8 +347,8 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
 <section class="film">
   <div class="wrap">
     <div class="head">
-      <h2>Change the palette once. Every frame follows.</h2>
-      <p class="lede">Colors and type live in one file that all your frames share. Try a palette on this sample project.</p>
+      <h2>Try it. Pick a palette.</h2>
+      <p class="lede">Colors and type live in one file that all your frames share, so one change restyles the whole project.</p>
     </div>
     <div class="app">
       <div class="board">
@@ -498,6 +502,7 @@ details p { padding: 0 48px 24px 0; color: var(--soft); }
 
   /* Demo video: plays silently on its own unless the visitor prefers less motion. */
   const video = $('video');
+  if (matchMedia('(max-width: 720px)').matches) video.poster = 'media/demo-phone-poster.jpg';
   const label = () => {
     $('play').textContent = video.paused ? 'Play' : 'Pause';
     $('sound').textContent = video.muted ? 'Turn sound on' : 'Turn sound off';
